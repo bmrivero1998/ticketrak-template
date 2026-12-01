@@ -126,3 +126,24 @@
 .tk-stepper button:hover:not(:disabled) { background: var(--surface-2); }
 .tk-stepper button:disabled { color: var(--text-faint); cursor: not-allowed; }
 .tk-stepper output { min-width: 2.25rem; text-align: center; font-weight: 700; }
+
+.tk-event__share { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-4); }
+.tk-event__share-btn {
+  min-height: 40px; padding: 0 var(--sp-4); font-size: var(--fs-sm);
+  background: color-mix(in oklab, var(--bg) 55%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+/* Sala de espera */
+.tk-queue { display: grid; gap: var(--sp-3); }
+.tk-queue__title { font-size: var(--fs-md); font-stretch: var(--wdth-body); font-weight: 700; margin: 0; }
+.tk-queue__ahead { display: grid; margin: 0; }
+.tk-queue__ahead strong {
+  font-stretch: var(--wdth-display);
+  font-size: clamp(2.5rem, 6vw, 3.5rem);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--accent-ink);
+}
+.tk-queue__ahead span { color: var(--text-muted); font-size: var(--fs-sm); }
+.tk-queue__lead { margin: 0; font-weight: 600; }

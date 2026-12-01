@@ -87,3 +87,15 @@ describe('hexToRgbTriplet', () => {
     expect(hexToRgbTriplet('azul')).toBeNull()
   })
 })
+
+import { readQueuePass, saveQueuePass } from '@/services/api'
+
+describe('pase de la sala de espera', () => {
+  it('se guarda por evento y vence', () => {
+    saveQueuePass('ev1', 'tok', 60_000)
+    expect(readQueuePass('ev1')).toBe('tok')
+    expect(readQueuePass('ev2')).toBeNull()
+    saveQueuePass('ev3', 'old', 1_000) // menos que el margen de 5 s → ya vencido
+    expect(readQueuePass('ev3')).toBeNull()
+  })
+})

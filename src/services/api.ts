@@ -119,10 +119,75 @@ export async function getEventTiers(eventId: string): Promise<Tier[]> {
 // ─── ENGINE (Checkout y Reservas) ────────────────────────────────────────────
 
 export async function createReservation(payload: ReserveRequest): Promise<ReserveResponse[]> {
+  // En eventos con sala de espera, el backend exige el pase de la fila.
+  const pass = readQueuePass(payload.event_id)
   return request<ReserveResponse[]>('/tr/engine/reserve', {
     method: 'POST',
+    headers: pass ? { 'X-Queue-Pass': pass } : undefined,
     body: JSON.stringify(payload),
   })
+}
+
+// ─── SALA DE ESPERA ──────────────────────────────────────────────────────────
+
+export interface QueueJoin {
+  enabled: boolean
+  placeToken?: string
+  seq?: number
+  admitted?: number
+  joined?: number
+  rate?: number
+  etaMinutes?: number
+}
+
+export interface QueueProgress {
+  enabled: boolean
+  admitted?: number
+  joined?: number
+  rate?: number
+}
+
+export interface QueueClaim {
+  enabled?: boolean
+  admitted?: boolean
+  passToken?: string
+  expiresInMs?: number
+  ahead?: number
+  etaMinutes?: number
+}
+
+export const joinQueue = (eventId: string) =>
+  request<QueueJoin>(`/tr/queue/${encodeURIComponent(eventId)}/join`, { method: 'POST' })
+
+export const getQueueProgress = (eventId: string) =>
+  request<QueueProgress>(`/tr/queue/${encodeURIComponent(eventId)}/progress`)
+
+export const claimQueue = (eventId: string, placeToken: string) =>
+  request<QueueClaim>(`/tr/queue/${encodeURIComponent(eventId)}/claim`, {
+    method: 'POST',
+    body: JSON.stringify({ placeToken }),
+  })
+
+const PASS_KEY = (eventId: string) => `queue_pass:${eventId}`
+
+/** Pase vigente de la fila para un evento (o null). */
+export function readQueuePass(eventId: string): string | null {
+  try {
+    const raw = localStorage.getItem(PASS_KEY(eventId))
+    if (!raw) return null
+    const { token, expiresAt } = JSON.parse(raw) as { token: string; expiresAt: number }
+    return expiresAt > Date.now() ? token : null
+  } catch {
+    return null
+  }
+}
+
+export function saveQueuePass(eventId: string, token: string, expiresInMs: number): void {
+  try {
+    localStorage.setItem(PASS_KEY(eventId), JSON.stringify({ token, expiresAt: Date.now() + expiresInMs - 5_000 }))
+  } catch {
+    /* sin storage: el pase dura lo que la pestaña */
+  }
 }
 
 export async function getHandshake(email: string, project_id: string) {

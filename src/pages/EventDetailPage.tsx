@@ -1,8 +1,9 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import DOMPurify from 'dompurify'
 import { Spinner } from '@/components/ui/Spinner'
 import { TierSelector } from '@/components/event/TierSelector'
+import { WaitingRoom } from '@/components/event/WaitingRoom'
 import { useFetch } from '@/hooks/useFetch'
 import { getEventBySlug, getEventTiers } from '@/services/api'
 import { CONFIG } from '@/config'
@@ -28,6 +29,7 @@ export default function EventDetailPage() {
   const { slug } = useParams<{ slug: string }>()
   const navigate = useNavigate()
   const { totalItems, totalCents, items, setActiveEvent } = useCart()
+  const [shareNote, setShareNote] = useState<string | null>(null)
 
   const eventFetcher = useCallback(() => getEventBySlug(slug!), [slug])
   const { data: event, loading: loadingEvent, error: eventError } = useFetch(eventFetcher, [slug])
@@ -69,6 +71,24 @@ export default function EventDetailPage() {
     )
   }
 
+  // Enlace para compartir: lo sirve el backend con Open Graph del evento
+  // (WhatsApp y redes no ejecutan JS) y redirige a esta misma página.
+  const shareUrl = `${CONFIG.API_URL}/tr/ticketplace/share/${encodeURIComponent(event.slug)}`
+  const handleShare = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: event.name, url: shareUrl })
+        return
+      }
+      await navigator.clipboard.writeText(shareUrl)
+      setShareNote('Enlace copiado.')
+    } catch (err) {
+      // Cancelar el menú de compartir no es un error.
+      if ((err as DOMException)?.name !== 'AbortError') setShareNote('No se pudo copiar el enlace.')
+    }
+    setTimeout(() => setShareNote(null), 3000)
+  }
+
   // Mientras llegan los tiers de este evento, no mostrar los del anterior.
   const eventTiers = (tiers || []).filter((t) => !t.event_id || t.event_id === event.id)
   const currency = event.currency || CONFIG.CURRENCY
@@ -91,6 +111,12 @@ export default function EventDetailPage() {
             <p className="tk-event__artist">{event.artist_name}</p>
           )}
           <h1 className="tk-event__title">{event.name}</h1>
+          <div className="tk-event__share">
+            <button type="button" className="tk-btn tk-btn--ghost tk-event__share-btn" onClick={handleShare}>
+              Compartir
+            </button>
+            <span className="tk-help" role="status" aria-live="polite">{shareNote}</span>
+          </div>
         </div>
       </header>
 
@@ -140,14 +166,16 @@ export default function EventDetailPage() {
           ) : eventTiers.length === 0 ? (
             <p className="tk-help">Este evento todavía no tiene boletos a la venta.</p>
           ) : (
-            <TierSelector
-              tiers={eventTiers}
-              currency={currency}
-              event_id={event.id}
-              project_id={event.project_id}
-              event_name={event.name}
-              event_poster={event.poster_image_url}
-            />
+            <QueueGate enabled={Number(event.waiting_room_enabled) === 1} eventId={event.id}>
+              <TierSelector
+                tiers={eventTiers}
+                currency={currency}
+                event_id={event.id}
+                project_id={event.project_id}
+                event_name={event.name}
+                event_poster={event.poster_image_url}
+              />
+            </QueueGate>
           )}
         </aside>
       </div>
@@ -167,4 +195,9 @@ export default function EventDetailPage() {
       )}
     </article>
   )
+}
+
+/** Con sala de espera activa, el selector de boletos aparece cuando a la persona le toca. */
+function QueueGate({ enabled, eventId, children }: { enabled: boolean; eventId: string; children: React.ReactNode }) {
+  return enabled ? <WaitingRoom eventId={eventId}>{children}</WaitingRoom> : <>{children}</>
 }
