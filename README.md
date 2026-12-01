@@ -108,7 +108,8 @@ y los estados. No uses hex sueltos en componentes nuevos; usa los tokens.
 WhatsApp y las redes no ejecutan JavaScript, así que no ven el título que pone React.
 
 - El botón **Compartir** del detalle del evento usa `/v1/tr/ticketplace/share/:slug` del worker: devuelve el
-  evento con Open Graph y redirige a `/evento/:slug` de la tienda registrada del organizador.
+  evento con Open Graph y redirige a `https://www.ticketrak.com.mx/evento/:slug` (variable `TICKETRAK_SITE_URL`
+  del worker).
 - Si la tienda se hospeda en **Cloudflare Pages**, `functions/evento/[slug].ts` además inyecta las etiquetas en el
   enlace directo `/evento/:slug`. Variable opcional en Pages: `TICKETRAK_API_URL`.
 
