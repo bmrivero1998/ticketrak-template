@@ -126,3 +126,10 @@
 .tk-stepper button:hover:not(:disabled) { background: var(--surface-2); }
 .tk-stepper button:disabled { color: var(--text-faint); cursor: not-allowed; }
 .tk-stepper output { min-width: 2.25rem; text-align: center; font-weight: 700; }
+
+.tk-event__share { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-4); }
+.tk-event__share-btn {
+  min-height: 40px; padding: 0 var(--sp-4); font-size: var(--fs-sm);
+  background: color-mix(in oklab, var(--bg) 55%, transparent);
+  backdrop-filter: blur(8px);
+}

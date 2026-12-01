@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import DOMPurify from 'dompurify'
 import { Spinner } from '@/components/ui/Spinner'
@@ -28,6 +28,7 @@ export default function EventDetailPage() {
   const { slug } = useParams<{ slug: string }>()
   const navigate = useNavigate()
   const { totalItems, totalCents, items, setActiveEvent } = useCart()
+  const [shareNote, setShareNote] = useState<string | null>(null)
 
   const eventFetcher = useCallback(() => getEventBySlug(slug!), [slug])
   const { data: event, loading: loadingEvent, error: eventError } = useFetch(eventFetcher, [slug])
@@ -69,6 +70,24 @@ export default function EventDetailPage() {
     )
   }
 
+  // Enlace para compartir: lo sirve el backend con Open Graph del evento
+  // (WhatsApp y redes no ejecutan JS) y redirige a esta misma página.
+  const shareUrl = `${CONFIG.API_URL}/tr/ticketplace/share/${encodeURIComponent(event.slug)}`
+  const handleShare = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: event.name, url: shareUrl })
+        return
+      }
+      await navigator.clipboard.writeText(shareUrl)
+      setShareNote('Enlace copiado.')
+    } catch (err) {
+      // Cancelar el menú de compartir no es un error.
+      if ((err as DOMException)?.name !== 'AbortError') setShareNote('No se pudo copiar el enlace.')
+    }
+    setTimeout(() => setShareNote(null), 3000)
+  }
+
   // Mientras llegan los tiers de este evento, no mostrar los del anterior.
   const eventTiers = (tiers || []).filter((t) => !t.event_id || t.event_id === event.id)
   const currency = event.currency || CONFIG.CURRENCY
@@ -91,6 +110,12 @@ export default function EventDetailPage() {
             <p className="tk-event__artist">{event.artist_name}</p>
           )}
           <h1 className="tk-event__title">{event.name}</h1>
+          <div className="tk-event__share">
+            <button type="button" className="tk-btn tk-btn--ghost tk-event__share-btn" onClick={handleShare}>
+              Compartir
+            </button>
+            <span className="tk-help" role="status" aria-live="polite">{shareNote}</span>
+          </div>
         </div>
       </header>
 
