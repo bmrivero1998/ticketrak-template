@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom'
 import DOMPurify from 'dompurify'
 import { Spinner } from '@/components/ui/Spinner'
 import { TierSelector } from '@/components/event/TierSelector'
+import { WaitingRoom } from '@/components/event/WaitingRoom'
 import { useFetch } from '@/hooks/useFetch'
 import { getEventBySlug, getEventTiers } from '@/services/api'
 import { CONFIG } from '@/config'
@@ -165,14 +166,16 @@ export default function EventDetailPage() {
           ) : eventTiers.length === 0 ? (
             <p className="tk-help">Este evento todavía no tiene boletos a la venta.</p>
           ) : (
-            <TierSelector
-              tiers={eventTiers}
-              currency={currency}
-              event_id={event.id}
-              project_id={event.project_id}
-              event_name={event.name}
-              event_poster={event.poster_image_url}
-            />
+            <QueueGate enabled={Number(event.waiting_room_enabled) === 1} eventId={event.id}>
+              <TierSelector
+                tiers={eventTiers}
+                currency={currency}
+                event_id={event.id}
+                project_id={event.project_id}
+                event_name={event.name}
+                event_poster={event.poster_image_url}
+              />
+            </QueueGate>
           )}
         </aside>
       </div>
@@ -192,4 +195,9 @@ export default function EventDetailPage() {
       )}
     </article>
   )
+}
+
+/** Con sala de espera activa, el selector de boletos aparece cuando a la persona le toca. */
+function QueueGate({ enabled, eventId, children }: { enabled: boolean; eventId: string; children: React.ReactNode }) {
+  return enabled ? <WaitingRoom eventId={eventId}>{children}</WaitingRoom> : <>{children}</>
 }

@@ -133,3 +133,17 @@
   background: color-mix(in oklab, var(--bg) 55%, transparent);
   backdrop-filter: blur(8px);
 }
+
+/* Sala de espera */
+.tk-queue { display: grid; gap: var(--sp-3); }
+.tk-queue__title { font-size: var(--fs-md); font-stretch: var(--wdth-body); font-weight: 700; margin: 0; }
+.tk-queue__ahead { display: grid; margin: 0; }
+.tk-queue__ahead strong {
+  font-stretch: var(--wdth-display);
+  font-size: clamp(2.5rem, 6vw, 3.5rem);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--accent-ink);
+}
+.tk-queue__ahead span { color: var(--text-muted); font-size: var(--fs-sm); }
+.tk-queue__lead { margin: 0; font-weight: 600; }

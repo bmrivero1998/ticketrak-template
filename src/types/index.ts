@@ -27,6 +27,8 @@ export interface EventSummary {
 }
 
 export interface EventDetail extends EventSummary {
+  /** 1 = para comprar hay que formarse en la sala de espera. */
+  waiting_room_enabled?: number
   description: string
   address: string
   map_url: string
