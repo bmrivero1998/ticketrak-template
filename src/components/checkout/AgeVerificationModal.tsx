@@ -219,7 +219,7 @@ export function AgeVerificationModal({ isOpen, onConfirm, onReject }: AgeVerific
 
         .age-field input:focus {
           outline: none;
-          border-color: #f97316;
+          border-color: var(--accent);
         }
 
         .age-modal-error {
@@ -260,7 +260,7 @@ export function AgeVerificationModal({ isOpen, onConfirm, onReject }: AgeVerific
         .age-btn-confirm {
           flex: 1;
           padding: 14px;
-          background: #f97316;
+          background: var(--accent);
           border: none;
           border-radius: 40px;
           color: white;

@@ -8,7 +8,11 @@ export default function AuthPage() {
   const [code, setCode] = useState('')
   const [step, setStep] = useState<1 | 2>(1)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(() =>
+    new URLSearchParams(window.location.search).get('sesion') === 'vencida'
+      ? 'Tu sesión venció. Pide un código nuevo para ver tus boletos.'
+      : null,
+  )
   const [cooldown, setCooldown] = useState(0)
   const navigate = useNavigate()
 

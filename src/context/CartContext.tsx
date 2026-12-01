@@ -1,6 +1,12 @@
 /**
- * CartProvider Contextual (Multi-Evento).
- * Cada evento mantiene su propio carrito independiente en el storage.
+ * Carrito multi-evento: cada evento tiene su propio carrito en localStorage.
+ *
+ * El "evento activo" (el que se ve en el detalle y se paga en el checkout)
+ * vive en este contexto y se fija explícitamente con setActiveEvent(). Antes
+ * se leía de sessionStorage cada segundo con un setInterval: durante ese
+ * segundo el selector de boletos mostraba y modificaba el carrito del evento
+ * anterior, y en una pestaña nueva el checkout decía "No tienes boletos"
+ * aunque el header contara los del carrito guardado.
  */
 
 import {
@@ -10,363 +16,290 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   type ReactNode,
 } from 'react'
 import type { CartItem, Tier } from '@/types'
 import { CONFIG } from '@/config'
 
-const STRIPE_MAX_CENTS = 99999900
-
-// 🔥 Tipo multi-evento
 type MultiEventCart = Record<string, CartItem[]>
 
+const CART_KEY = 'MT_MULTI_CART'
+const ACTIVE_KEY = 'current_event_id'
+
+interface Toast {
+  id: number
+  message: string
+}
+
 interface CartContextValue {
+  /** Boletos del evento activo. */
   items: CartItem[]
   totalCents: number
   totalItems: number
   cartMap: MultiEventCart
-  toast: { message: string; show: boolean; type: 'error' | 'info' }
+  activeEventId: string | null
+  setActiveEvent: (eventId: string) => void
+  toast: Toast | null
 
   addItem: (
-  tier: Tier,
-  quantity: number,
-  event_id: string,
-  project_id: string,
-  event_name: string, // 👈 nuevo
-  event_poster?: string, // 👈 nuevo
-  donationAmount?: number,
-  currency?: string
-) => void
-
+    tier: Tier,
+    quantity: number,
+    event_id: string,
+    project_id: string,
+    event_name: string,
+    event_poster?: string,
+    donationAmount?: number,
+    currency?: string,
+  ) => void
   removeItem: (tierId: string) => void
   updateQuantity: (tierId: string, quantity: number) => void
   updateDonation: (tierId: string, amount: number) => void
+  /** Vacía el carrito del evento activo. */
   clearCart: () => void
-  hideToast: () => void
   removeEventCart: (eventId: string) => void
+  hideToast: () => void
 }
 
 const CartContext = createContext<CartContextValue | null>(null)
 
+/** Precio unitario que se cobra por una línea (donación = monto elegido, mínimo el del tier). */
+export function unitPriceOf(item: Pick<CartItem, 'tier' | 'donationAmount'>): number {
+  if (item.tier.type === 'FREE') return 0
+  if (item.tier.type === 'DONATION') {
+    return Math.max(item.donationAmount || 0, item.tier.min_donation_amount || 0)
+  }
+  return item.tier.price_amount
+}
+
+function readCart(): MultiEventCart {
+  try {
+    const raw = localStorage.getItem(CART_KEY)
+    const parsed = raw ? JSON.parse(raw) : {}
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+  } catch {
+    // Storage corrupto o bloqueado: arrancamos con carrito vacío en vez de tronar la app.
+    return {}
+  }
+}
+
+function readActiveEvent(cart: MultiEventCart): string | null {
+  let stored: string | null = null
+  try {
+    stored = sessionStorage.getItem(ACTIVE_KEY)
+  } catch {
+    stored = null
+  }
+  if (stored) return stored
+  // Pestaña nueva: si solo hay un carrito guardado, ese es el activo.
+  const withItems = Object.keys(cart).filter((id) => cart[id]?.length)
+  return withItems.length === 1 ? withItems[0] : null
+}
+
 export function CartProvider({ children }: { children: ReactNode }) {
-  // 🧠 Estado global
-  const [cartMap, setCartMap] = useState<MultiEventCart>(() => {
-    const saved = localStorage.getItem('MT_MULTI_CART')
-    return saved ? JSON.parse(saved) : {}
-  })
+  const [cartMap, setCartMap] = useState<MultiEventCart>(readCart)
+  const [activeEventId, setActiveEventId] = useState<string | null>(() => readActiveEvent(cartMap))
+  const [toast, setToast] = useState<Toast | null>(null)
 
-  const [toast, setToast] = useState({
-    message: '',
-    show: false,
-    type: 'error' as const,
-  })
+  // Copia sincronizada para validar en los callbacks sin meter efectos dentro
+  // de los actualizadores de estado (en StrictMode se ejecutan dos veces).
+  const cartRef = useRef(cartMap)
+  cartRef.current = cartMap
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // 🎯 Evento activo
-  const [activeEventId, setActiveEventId] = useState<string | null>(
-    sessionStorage.getItem('current_event_id')
-  )
-
-  // 🔄 Sync sessionStorage
   useEffect(() => {
-    const sync = () => {
-      setActiveEventId(sessionStorage.getItem('current_event_id'))
+    try {
+      localStorage.setItem(CART_KEY, JSON.stringify(cartMap))
+    } catch {
+      /* storage lleno o bloqueado: el carrito sigue en memoria */
     }
+  }, [cartMap])
 
-    window.addEventListener('storage', sync)
-    const interval = setInterval(sync, 1000)
+  useEffect(() => () => {
+    if (toastTimer.current) clearTimeout(toastTimer.current)
+  }, [])
 
-    return () => {
-      window.removeEventListener('storage', sync)
-      clearInterval(interval)
+  const setActiveEvent = useCallback((eventId: string) => {
+    setActiveEventId(eventId)
+    try {
+      sessionStorage.setItem(ACTIVE_KEY, eventId)
+    } catch {
+      /* sin sessionStorage: queda solo en memoria */
     }
   }, [])
 
-  // 💾 Persistencia
-  useEffect(() => {
-    localStorage.setItem('MT_MULTI_CART', JSON.stringify(cartMap))
-  }, [cartMap])
+  const showToast = useCallback((message: string) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current)
+    setToast({ id: Date.now(), message })
+    if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(50)
+    toastTimer.current = setTimeout(() => setToast(null), 4000)
+  }, [])
 
-  // 🎟️ Items del evento activo
-  const items = useMemo(() => {
-    return activeEventId ? cartMap[activeEventId] || [] : []
-  }, [cartMap, activeEventId])
+  const hideToast = useCallback(() => {
+    if (toastTimer.current) clearTimeout(toastTimer.current)
+    setToast(null)
+  }, [])
 
-  // ⚠️ Toast
-  const triggerAlert = (message: string) => {
-    setToast({ message, show: true, type: 'error' })
-    if (navigator.vibrate) navigator.vibrate(50)
+  const items = useMemo(() => (activeEventId ? cartMap[activeEventId] || [] : []), [cartMap, activeEventId])
+  const totalCents = useMemo(() => items.reduce((sum, i) => sum + unitPriceOf(i) * i.quantity, 0), [items])
+  const totalItems = useMemo(() => items.reduce((sum, i) => sum + i.quantity, 0), [items])
 
-    setTimeout(() => {
-      setToast((prev) => ({ ...prev, show: false }))
-    }, 4000)
-  }
+  const addItem = useCallback<CartContextValue['addItem']>(
+    (tier, quantity, event_id, project_id, event_name, event_poster, donationAmount, currency = CONFIG.CURRENCY) => {
+      const currentItems = cartRef.current[event_id] || []
+      const existing = currentItems.find((i) => i.tier.id === tier.id)
+      const currentTotal = currentItems.reduce((s, i) => s + i.quantity, 0)
 
-  // 💰 Totales
-  const totalCents = items.reduce((sum, i) => {
-    const price =
-      i.tier.type === 'DONATION'
-        ? i.donationAmount || i.tier.min_donation_amount
-        : i.tier.price_amount
+      if (currentTotal + quantity > CONFIG.MAX_TICKETS_PER_ORDER) {
+        showToast(`Puedes llevar hasta ${CONFIG.MAX_TICKETS_PER_ORDER} boletos por compra.`)
+        return
+      }
 
-    return sum + price * i.quantity
-  }, 0)
+      if (tier.type === 'FREE') {
+        const freeCount = currentItems.reduce((s, i) => (i.tier.type === 'FREE' ? s + i.quantity : s), 0)
+        if (freeCount + quantity > CONFIG.MAX_FREE_TICKETS) {
+          showToast(`Los boletos gratuitos tienen límite de ${CONFIG.MAX_FREE_TICKETS} por persona.`)
+          return
+        }
+      }
 
-  const totalItems = items.reduce((sum, i) => sum + i.quantity, 0)
+      const available = tier.stock_total - tier.stock_sold
+      const newQty = Math.min((existing?.quantity || 0) + quantity, CONFIG.MAX_TICKETS_PER_ORDER, available)
+      if (newQty <= 0) {
+        showToast(`"${tier.name}" está agotado.`)
+        return
+      }
 
-  // ➕ Agregar
-const addItem = useCallback((
-  tier: Tier,
-  quantity: number,
-  event_id: string,
-  project_id: string,
-  event_name: string,
-  event_poster?: string,
-  donationAmount?: number,
-  currency: string = 'MXN'
-) => {
       setCartMap((prev) => {
-        const currentItems = prev[event_id] || []
-        const existing = currentItems.find((i) => i.tier.id === tier.id)
-
-        const currentTotal = currentItems.reduce((s, i) => s + i.quantity, 0)
-
-        if (currentTotal + quantity > CONFIG.MAX_TICKETS_PER_ORDER) {
-          triggerAlert(
-            `Límite de ${CONFIG.MAX_TICKETS_PER_ORDER} boletos alcanzado`
-          )
-          return prev
-        }
-
-        if (tier.type === 'FREE') {
-          const freeCount = currentItems.reduce(
-            (s, i) => (i.tier.type === 'FREE' ? s + i.quantity : s),
-            0
-          )
-
-          if (freeCount + quantity > CONFIG.MAX_FREE_TICKETS) {
-            triggerAlert(
-              `Máximo ${CONFIG.MAX_FREE_TICKETS} cortesías`
+        const list = prev[event_id] || []
+        const next = list.some((i) => i.tier.id === tier.id)
+          ? list.map((i) =>
+              i.tier.id === tier.id
+                ? {
+                    ...i,
+                    tier, // precio y cupo más recientes
+                    quantity: newQty,
+                    event_name: i.event_name || event_name,
+                    event_poster: i.event_poster || event_poster,
+                    donationAmount: donationAmount || i.donationAmount,
+                  }
+                : i,
             )
-            return prev
-          }
-        }
-
-        const available = tier.stock_total - tier.stock_sold
-        const newQty = Math.min(
-          (existing?.quantity || 0) + quantity,
-          CONFIG.MAX_TICKETS_PER_ORDER,
-          available
-        )
-
-        let newItems
-
-        if (existing) {
-          newItems = currentItems.map((i) =>
-            i.tier.id === tier.id
-              ? {
-                  ...i,
-                  quantity: newQty,
-                  event_name: existing.event_name || event_name,
-                  event_poster: existing.event_poster || event_poster,
-                  donationAmount:
-                    donationAmount || i.donationAmount,
-                }
-              : i
-          )
-        } else {
-          newItems = [
-            ...currentItems,
-            {
-              tier,
-              quantity: newQty,
-              donationAmount:
-                donationAmount ||
-                (tier.type === 'DONATION'
-                  ? tier.min_donation_amount
-                  : 0),
-              currency,
-              project_id,
-              event_id,
-               event_name,
-              event_poster
-            },
-          ]
-        }
-
-        return { ...prev, [event_id]: newItems }
+          : [
+              ...list,
+              {
+                tier,
+                quantity: newQty,
+                donationAmount: donationAmount || (tier.type === 'DONATION' ? tier.min_donation_amount : 0),
+                currency,
+                project_id,
+                event_id,
+                event_name,
+                event_poster,
+              },
+            ]
+        return { ...prev, [event_id]: next }
       })
+      setActiveEvent(event_id)
     },
-    []
+    [setActiveEvent, showToast],
   )
 
-  // 🔄 Update qty
+  const updateActive = useCallback(
+    (fn: (list: CartItem[]) => CartItem[]) => {
+      if (!activeEventId) return
+      setCartMap((prev) => ({ ...prev, [activeEventId]: fn(prev[activeEventId] || []) }))
+    },
+    [activeEventId],
+  )
+
   const updateQuantity = useCallback(
     (tierId: string, quantity: number) => {
-      if (!activeEventId) return
-
-      setCartMap((prev) => {
-        const current = prev[activeEventId] || []
-
-        if (quantity <= 0) {
-          return {
-            ...prev,
-            [activeEventId]: current.filter(
-              (i) => i.tier.id !== tierId
+      updateActive((list) =>
+        quantity <= 0
+          ? list.filter((i) => i.tier.id !== tierId)
+          : list.map((i) =>
+              i.tier.id === tierId
+                ? {
+                    ...i,
+                    quantity: Math.min(quantity, i.tier.stock_total - i.tier.stock_sold, CONFIG.MAX_TICKETS_PER_ORDER),
+                  }
+                : i,
             ),
-          }
-        }
-
-        return {
-          ...prev,
-          [activeEventId]: current.map((i) =>
-            i.tier.id === tierId
-              ? {
-                  ...i,
-                  quantity: Math.min(
-                    quantity,
-                    i.tier.stock_total - i.tier.stock_sold,
-                    CONFIG.MAX_TICKETS_PER_ORDER
-                  ),
-                }
-              : i
-          ),
-        }
-      })
+      )
     },
-    [activeEventId]
+    [updateActive],
   )
 
-  // 💸 Donation
   const updateDonation = useCallback(
     (tierId: string, amount: number) => {
-      if (!activeEventId) return
-
-      setCartMap((prev) => ({
-        ...prev,
-        [activeEventId]: (prev[activeEventId] || []).map((i) =>
-          i.tier.id === tierId
-            ? {
-                ...i,
-                donationAmount: Math.max(
-                  amount,
-                  i.tier.min_donation_amount
-                ),
-              }
-            : i
+      updateActive((list) =>
+        list.map((i) =>
+          i.tier.id === tierId ? { ...i, donationAmount: Math.max(amount, i.tier.min_donation_amount) } : i,
         ),
-      }))
+      )
     },
-    [activeEventId]
+    [updateActive],
   )
 
-  // ❌ Remove
-  const removeItem = (tierId: string) => {
-    if (!activeEventId) return
-
-    setCartMap((prev) => ({
-      ...prev,
-      [activeEventId]: (prev[activeEventId] || []).filter(
-        (i) => i.tier.id !== tierId
-      ),
-    }))
-  }
+  const removeItem = useCallback(
+    (tierId: string) => updateActive((list) => list.filter((i) => i.tier.id !== tierId)),
+    [updateActive],
+  )
 
   const removeEventCart = useCallback((eventId: string) => {
-  setCartMap((prev) => {
-    const copy = { ...prev }
-    delete copy[eventId]
-    return copy
-  })
-}, [])
-
-  // 🧹 Clear
-  const clearCart = () => {
-    if (!activeEventId) return
-
     setCartMap((prev) => {
       const copy = { ...prev }
-      delete copy[activeEventId]
+      delete copy[eventId]
       return copy
     })
-  }
+  }, [])
 
-  const hideToast = () =>
-    setToast((prev) => ({ ...prev, show: false }))
+  const clearCart = useCallback(() => {
+    if (activeEventId) removeEventCart(activeEventId)
+  }, [activeEventId, removeEventCart])
 
-  // ✅ RETURN CORRECTO (esto te faltaba)
+  const value = useMemo<CartContextValue>(
+    () => ({
+      items,
+      totalCents,
+      totalItems,
+      cartMap,
+      activeEventId,
+      setActiveEvent,
+      toast,
+      addItem,
+      removeItem,
+      updateQuantity,
+      updateDonation,
+      clearCart,
+      removeEventCart,
+      hideToast,
+    }),
+    [items, totalCents, totalItems, cartMap, activeEventId, setActiveEvent, toast, addItem, removeItem,
+      updateQuantity, updateDonation, clearCart, removeEventCart, hideToast],
+  )
+
   return (
-    <CartContext.Provider
-      value={{
-        items,
-        totalCents,
-        totalItems,
-        cartMap, // 🔥 CLAVE
-        toast,
-        addItem,
-        removeItem,
-        updateQuantity,
-        updateDonation,
-        clearCart,
-        removeEventCart,
-        hideToast,
-      }}
-    >
+    <CartContext.Provider value={value}>
       {children}
 
-      {/* 🔥 Toast */}
-      <div
-        className={`fixed-top d-flex justify-content-center pt-4 px-3 ${
-          toast.show ? 'v-show' : 'v-hide'
-        }`}
-        style={{
-          zIndex: 9999,
-          pointerEvents: 'none',
-          transition: 'all 0.4s',
-        }}
-      >
-        <div
-          className="d-flex align-items-center gap-3 p-3 rounded-4 shadow-lg border-start border-4 border-danger"
-          style={{
-            pointerEvents: 'auto',
-            background: '#1a1a1a',
-            minWidth: '320px',
-            color: '#fff',
-          }}
-        >
-          <div
-            className="bg-danger rounded-circle d-flex align-items-center justify-content-center"
-            style={{ width: '32px', height: '32px' }}
-          >
-            ⚠️
+      <div className="tk-toast-region" role="status" aria-live="polite">
+        {toast && (
+          <div key={toast.id} className="tk-toast">
+            <p className="tk-toast__msg">{toast.message}</p>
+            <button type="button" className="tk-toast__close" onClick={hideToast} aria-label="Cerrar aviso">
+              ×
+            </button>
           </div>
-
-          <div>
-            <h6 className="mb-0 fw-bold small text-danger">
-              ERROR
-            </h6>
-            <p className="mb-0 small opacity-75">
-              {toast.message}
-            </p>
-          </div>
-
-          <button
-            onClick={hideToast}
-            className="btn-close btn-close-white ms-auto"
-          />
-        </div>
+        )}
       </div>
-
-      <style>{`
-        .v-show { transform: translateY(0); opacity: 1; }
-        .v-hide { transform: translateY(-100px); opacity: 0; }
-      `}</style>
     </CartContext.Provider>
   )
 }
 
 export function useCart() {
   const ctx = useContext(CartContext)
-  if (!ctx)
-    throw new Error('useCart must be used within CartProvider')
+  if (!ctx) throw new Error('useCart must be used within CartProvider')
   return ctx
 }

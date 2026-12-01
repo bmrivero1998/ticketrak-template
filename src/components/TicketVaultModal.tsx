@@ -6,15 +6,10 @@ interface Props {
   onClose: () => void
 }
 
-const formatCurrency = (cents: number, currency: string) => {
-  return new Intl.NumberFormat('es-MX', {
-    style: 'currency',
-    currency,
-  }).format(cents / 100)
-}
+import { formatMoney as formatCurrency } from '@/lib/format'
 
 export function TicketVaultModal({ isOpen, onClose }: Props) {
-  const { cartMap, clearCart } = useCart()
+  const { cartMap, setActiveEvent, removeEventCart } = useCart()
   const navigate = useNavigate()
 
   const events = Object.entries(cartMap)
@@ -22,20 +17,14 @@ export function TicketVaultModal({ isOpen, onClose }: Props) {
   if (!isOpen) return null
 
   const handleCheckout = (eventId: string) => {
-    // 🔥 IMPORTANTE: setear el evento activo antes de ir a checkout
-    sessionStorage.setItem('current_event_id', eventId)
-
+    setActiveEvent(eventId)
     onClose()
-
-    setTimeout(() => {
-      navigate('/checkout')
-    }, 150)
+    navigate('/checkout')
   }
 
-  const handleRemoveEvent = (eventId: string) => {
-    sessionStorage.setItem('current_event_id', eventId)
-    clearCart()
-  }
+  // Antes fijaba este evento como "activo" para poder borrarlo, y el evento
+  // que el comprador estaba viendo dejaba de ser el activo.
+  const handleRemoveEvent = (eventId: string) => removeEventCart(eventId)
 
   return (
     <div className="vault-overlay">

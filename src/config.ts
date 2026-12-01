@@ -20,17 +20,17 @@ export const CONFIG = {
  // ----------------------------------------------------------
  // BRANDING & THEME (Shadow DOM Friendly)
  // ----------------------------------------------------------
- BRAND_NAME: externalConfig.BRAND_NAME || 'Ticketrak',
- BRAND_TAGLINE: externalConfig.BRAND_TAGLINE || 'Vive la experiencia.',
- LOGO_URL: externalConfig.LOGO_URL || '',
+ BRAND_NAME: externalConfig.BRAND_NAME || env.VITE_BRAND_NAME || 'Ticketrak',
+ BRAND_TAGLINE: externalConfig.BRAND_TAGLINE || env.VITE_BRAND_TAGLINE || 'Vive la experiencia.',
+ LOGO_URL: externalConfig.LOGO_URL || env.VITE_LOGO_URL || '',
 
- // Variables de color para Bootstrap
+ // Colores de marca. src/theme.ts los vuelve variables CSS y tokens.css deriva el resto.
  THEME: {
   PRIMARY: externalConfig.PRIMARY_COLOR || '#124cb8',
   SECONDARY: externalConfig.SECONDARY_COLOR || '#e6e6e6',
-  BACKGROUND: externalConfig.BG_COLOR || '#000000',
-  TEXT: externalConfig.TEXT_COLOR || '#caccce',
-  TEXT_SECONDARY: externalConfig.TEXT_SECONDARY || '#9c9d9e'
+  BACKGROUND: externalConfig.BG_COLOR || '#09090b',
+  TEXT: externalConfig.TEXT_COLOR || '#e4e5e7',
+  TEXT_SECONDARY: externalConfig.TEXT_SECONDARY || '#a1a2a5'
  },
 
  // ----------------------------------------------------------
@@ -57,44 +57,19 @@ export const CONFIG = {
  ROUTE_PAGE: externalConfig.ROUTE_PAGE || 'shop'
 } as const;
 
-/** Helper: formatea centavos a moneda local */
-export const formatCurrency = (cents: number): string =>
- new Intl.NumberFormat(CONFIG.LOCALE, {
-  style: 'currency',
-  currency: CONFIG.CURRENCY,
-  minimumFractionDigits: 0,
- }).format(cents / 100);
+// Formateadores: delegan al módulo único src/lib/format.ts. Se conservan
+// estos nombres porque varias páginas los importan desde aquí.
+export { formatMoney } from '@/lib/format'
+import { formatMoney as _money, formatDate as _date } from '@/lib/format'
 
-/** Helper: formatea fecha ISO a legible en español */
-export const formatDate = (iso: string): string =>
- new Intl.DateTimeFormat(CONFIG.LOCALE, {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
- }).format(new Date(iso));
+/** Centavos → moneda del proyecto. */
+export const formatCurrency = (cents: number, currency?: string): string => _money(cents, currency)
 
-/** Helper: formatea fecha corta (para cards) */
-export const formatDateShort = (iso: string): string =>
- new Intl.DateTimeFormat(CONFIG.LOCALE, {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
- }).format(new Date(iso));
+/** sábado, 5 de diciembre de 2026, 20:00 */
+export const formatDate = (iso: string): string => _date(iso, 'long')
 
+/** 5 dic 2026 */
+export const formatDateShort = (iso: string): string => _date(iso, 'short')
 
- export function formatEventDate(dateString: string): string {
-  const date = new Date(dateString)
-
-  return new Intl.DateTimeFormat('es-MX', {
-    weekday: 'short',   // jue
-    day: '2-digit',     // 26
-    month: 'short',     // mar
-    year: 'numeric',    // 2026
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true
-  }).format(date)
-}
+/** Igual que formatDate; antes era otro formato con es-MX fijo y reloj de 12 h. */
+export const formatEventDate = (iso: string): string => _date(iso, 'long')

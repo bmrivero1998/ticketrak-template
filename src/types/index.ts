@@ -39,7 +39,8 @@ export interface Tier {
     event_id: string
     project_id: string
     name: string
-    type: "FIXED" | "FREE" | "DONATION" | "PAID" // ✅ Actualizado para coincidir con tu BD
+    /** PAID y FIXED son lo mismo (precio fijo); FIXED es el nombre viejo. */
+    type: "PAID" | "FIXED" | "FREE" | "DONATION" | "PHYSICAL"
     stock_total: number
     stock_sold: number
     price_amount: number // En BD se llama price_cents
@@ -142,18 +143,27 @@ export interface CheckoutSessionResponse {
   session_token?: string // ✅ Nuevo campo que manda el backend
 }
 
-export interface CheckoutSessionStatus {
-  status: 'complete' | 'open' | 'expired'
-  customer_email: string
-  order_id: string
-}
-
 // ─── TICKETS ─────────────────────────────────────────────────────────────────
+
+/** Estados que puede tener un boleto en el worker. */
+export type TicketStatus =
+  | 'ACTIVE'
+  | 'USED'
+  | 'REVOKED'
+  | 'REFUNDED'
+  | 'PARTIALLY_REFUNDED'
+  | 'EXPIRED'
+  | 'CANCELLED'
+  | 'VOID'
+
+/** ¿Este boleto todavía sirve para entrar? */
+export const isTicketUsable = (status: string): boolean =>
+  status === 'ACTIVE' || status === 'PARTIALLY_REFUNDED'
 
 export interface Ticket {
   id: string
   tier_name: string
-  status: 'ACTIVE' | 'USED' | 'REVOKED'
+  status: TicketStatus
   seat_label?: string
   qr_data: string
 }

@@ -127,14 +127,14 @@ export default function VaultPage() {
     return (
       <div className="vault-empty-state">
         <div className="vault-empty-icon">⚠️</div>
-        <h4>Algo salió mal</h4>
+        <h4>No pudimos cargar tus boletos</h4>
         <p className="text-muted">{error}</p>
         <div className="d-flex gap-2 justify-content-center mt-3">
           <button onClick={loadTickets} className="btn btn-primary rounded-pill px-4">
             Reintentar
           </button>
-          <button onClick={() => navigate('/')} className="btn btn-outline-light rounded-pill px-4">
-            Ir a cartelera
+          <button onClick={handleLogout} className="btn btn-outline-light rounded-pill px-4">
+            Cerrar sesión
           </button>
         </div>
       </div>

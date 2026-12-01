@@ -1,26 +1,18 @@
 import { formatDateShort } from '@/config'
+import { formatMoney } from '@/lib/format'
+import { isTicketUsable } from '@/types'
 
 export function EventTicketsPanel({ event, onClose, onSelectTicket }: any) {
   if (!event) return null
 
-  const active = event.tickets.filter(
-    (t: any) => t.status !== 'USED' && t.status !== 'EXPIRED'
-  )
-
-  const used = event.tickets.filter(
-    (t: any) => t.status === 'USED'
-  )
-
-  const expired = event.tickets.filter(
-    (t: any) => t.status === 'EXPIRED'
-  )
+  // Antes todo lo que no fuera USED/EXPIRED caía en "Activos" con su QR,
+  // incluidos los boletos reembolsados o revocados.
+  const active = event.tickets.filter((t: any) => isTicketUsable(t.status))
+  const used = event.tickets.filter((t: any) => t.status === 'USED')
+  const voided = event.tickets.filter((t: any) => !isTicketUsable(t.status) && t.status !== 'USED')
 
   
-const transformTierCost = (cost: number, currency: string): string => {
-    if (cost === 0) return 'Gratis'
-    const fomatedCost = cost / 100 // Asumiendo que el costo viene en centavos
-    return new Intl.NumberFormat('es-MX', { style: 'currency', currency }).format(fomatedCost)
-}
+const transformTierCost = (cost: number): string => (cost === 0 ? 'Gratis' : formatMoney(cost))
 
   const renderGroup = (title: string, list: any[], variant: string) => {
     if (!list.length) return null
@@ -42,7 +34,7 @@ const transformTierCost = (cost: number, currency: string): string => {
 
               {/* 💡 Info real */}
               <small className="opacity-50">
-                {t.tier_type === 'FREE' ? 'Gratis' : `${transformTierCost(t.amount_paid, 'MXN')}`}
+                {t.tier_type === 'FREE' ? 'Gratis' : transformTierCost(t.amount_paid)}
               </small>
             </button>
           ))}
@@ -64,12 +56,13 @@ const transformTierCost = (cost: number, currency: string): string => {
             </small>
           </div>
 
-          <button onClick={onClose} className="btn-close btn-close-white" />
+          <button onClick={onClose} className="btn-close btn-close-white" aria-label="Cerrar" />
         </div>
 
         {/* IMAGEN */}
         <img
           src={event.poster_image_url}
+          alt={`Póster de ${event.event_name}`}
           className="w-100 rounded mb-4"
           style={{ maxHeight: 180, objectFit: 'cover' }}
         />
@@ -77,7 +70,7 @@ const transformTierCost = (cost: number, currency: string): string => {
         {/* GRUPOS */}
         {renderGroup('Activos', active, 'success')}
         {renderGroup('Usados', used, 'secondary')}
-        {renderGroup('Expirados', expired, 'danger')}
+        {renderGroup('Sin validez', voided, 'danger')}
 
       </div>
 

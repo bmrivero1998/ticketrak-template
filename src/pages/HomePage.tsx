@@ -185,7 +185,7 @@ export default function HomePage() {
               style={{
                 width: Math.random() * 4 + 2 + 'px',
                 height: Math.random() * 4 + 2 + 'px',
-                background: '#00d2ff',
+                background: 'var(--accent-ink)',
                 left: Math.random() * 100 + '%',
                 top: Math.random() * 100 + '%',
                 animation: `float ${Math.random() * 10 + 5}s infinite ease-in-out`,
@@ -213,8 +213,8 @@ export default function HomePage() {
                 <path d="M0,3 Q25,0 50,3 T100,3" stroke="url(#grad)" fill="none" strokeWidth="2"/>
                 <defs>
                   <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor="#00d2ff"/>
-                    <stop offset="100%" stopColor="#3a7bd5"/>
+                    <stop offset="0%" stopColor="var(--accent-ink)"/>
+                    <stop offset="100%" stopColor="var(--accent)"/>
                   </linearGradient>
                 </defs>
               </svg>
@@ -278,7 +278,7 @@ export default function HomePage() {
                 <MdLocalActivity className="text-primary-light" />
                 PRÓXIMAS FECHAS
               </h2>
-              <div className="h-1 w-25 bg-gradient mt-2" style={{ height: '3px', background: 'linear-gradient(90deg, #00d2ff, #3a7bd5)' }}></div>
+              <div className="h-1 w-25 bg-gradient mt-2" style={{ height: '3px', background: 'linear-gradient(90deg, var(--accent-ink), var(--accent))' }}></div>
             </div>
             
             <div className="d-flex gap-3 align-items-center flex-wrap">
@@ -543,11 +543,11 @@ export default function HomePage() {
 
       <style>{`
         .fw-black { font-weight: 900; }
-        .text-primary-light { color: #00d2ff; }
+        .text-primary-light { color: var(--accent-ink); }
         .tracking-widest { letter-spacing: 2px; }
         
         .text-gradient {
-          background: linear-gradient(45deg, #00d2ff, #3a7bd5, #00d2ff);
+          background: linear-gradient(45deg, var(--accent-ink), var(--accent), var(--accent-ink));
           background-size: 200% auto;
           -webkit-background-clip: text;
           -webkit-text-fill-color: transparent;
@@ -604,7 +604,7 @@ export default function HomePage() {
         }
         
         .form-select:focus, .form-control:focus {
-          border-color: #00d2ff;
+          border-color: var(--accent-ink);
           box-shadow: 0 0 0 2px rgba(0, 210, 255, 0.25);
         }
         

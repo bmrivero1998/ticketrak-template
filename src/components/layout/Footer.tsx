@@ -3,15 +3,16 @@ import { Link } from 'react-router-dom'
 
 export function Footer() {
   return (
-    <footer className="bg-black pt-5 pb-4">
+    <footer className="pt-5 pb-4" style={{ background: 'var(--surface-1)', borderTop: '1px solid var(--line)' }}>
       <div className="container">
         <div className="row g-4">
           {/* Columna 1 - La neta */}
           <div className="col-md-5">
             <div className="mb-3">
-              <span className="fs-3 fw-black" style={{ letterSpacing: '-1px' }}>
-                <span style={{ color: '#ffffff' }}>Ticket</span>
-                <span style={{ color: '#f97316' }}>Trak</span>
+              {/* Mismo wordmark que el header y las páginas legales ("TickeTrak"; antes aquí decía "TicketTrak"). */}
+              <span className="fs-3 tk-display">
+                <span style={{ color: 'var(--text)' }}>Ticke</span>
+                <span style={{ color: 'var(--platform-mark)' }}>Trak</span>
               </span>
               <p className="text-white-50 mt-2" style={{ fontSize: '0.9rem' }}>
                 Hecho por fans, para fans. <br />
@@ -32,7 +33,7 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link to="/events" className="text-white-50 text-decoration-none small hover-link">
+                <Link to="/" className="text-white-50 text-decoration-none small hover-link">
                   Eventos
                 </Link>
               </li>
@@ -114,8 +115,7 @@ export function Footer() {
         }
         
         .hover-link:hover {
-          color: #f97316 !important;
-          transform: translateX(4px);
+          color: var(--text) !important;
         }
       `}</style>
     </footer>

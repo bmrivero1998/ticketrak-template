@@ -133,9 +133,10 @@ export function VaultTicketModal({ isOpen, onClose, ticket, event }: Props) {
     try {
       setIsAddingWallet(true)
       const res = await getTicketGoogleWallet(ticket.ticket_id)
-      if (res.url) window.open(res.url, '_blank')
-    } catch {
-      alert('No disponible')
+      if (res.url) window.open(res.url, '_blank', 'noopener')
+      else alert('Google Wallet no está disponible para este boleto.')
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Google Wallet no está disponible para este boleto.')
     } finally {
       setIsAddingWallet(false)
     }

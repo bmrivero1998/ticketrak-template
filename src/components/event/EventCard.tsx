@@ -99,10 +99,10 @@ export function EventCard({ event, index = 0 }: Props) {
         }
 
         .x-small { font-size: 0.7rem; letter-spacing: 0.05rem; }
-        .text-primary-light { color: #00d2ff; }
+        .text-primary-light { color: var(--accent-ink); }
 
         .btn-arrow {
-          color: #00d2ff;
+          color: var(--accent-ink);
           opacity: 0;
           transform: translateX(-10px);
           transition: all 0.3s ease;

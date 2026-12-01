@@ -1,0 +1,266 @@
+/*
+ * Ticketrak · base y componentes compartidos.
+ * Las páginas viejas siguen usando clases de Bootstrap; el puente de abajo
+ * hace que esas clases lean los mismos tokens.
+ */
+
+@import './tokens.css';
+
+/* ── Puente con Bootstrap ─────────────────────────────────── */
+:root {
+  --bs-body-bg: var(--bg);
+  --bs-body-color: var(--text);
+  --bs-secondary-color: var(--text-muted);
+  --bs-border-color: var(--line);
+  --bs-body-font-family: var(--font);
+  --bs-link-color: var(--accent-ink);
+  --bs-link-hover-color: var(--text);
+  --bs-link-color-rgb: 255, 255, 255;
+  --bs-emphasis-color: var(--text);
+  --bs-heading-color: var(--text);
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--accent);
+  --bs-btn-border-color: var(--accent);
+  --bs-btn-color: var(--on-accent);
+  --bs-btn-hover-bg: color-mix(in oklab, var(--accent), white 10%);
+  --bs-btn-hover-border-color: color-mix(in oklab, var(--accent), white 10%);
+  --bs-btn-hover-color: var(--on-accent);
+  --bs-btn-active-bg: color-mix(in oklab, var(--accent), black 10%);
+  --bs-btn-active-border-color: color-mix(in oklab, var(--accent), black 10%);
+  --bs-btn-disabled-bg: var(--accent);
+  --bs-btn-disabled-border-color: var(--accent);
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--accent-ink);
+  --bs-btn-border-color: var(--accent);
+  --bs-btn-hover-bg: var(--accent);
+  --bs-btn-hover-border-color: var(--accent);
+  --bs-btn-hover-color: var(--on-accent);
+}
+.text-primary { color: var(--accent-ink) !important; }
+.text-muted { color: var(--text-muted) !important; }
+.bg-primary { background-color: var(--accent) !important; }
+
+/* ── Base ─────────────────────────────────────────────────── */
+html { color-scheme: dark; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-stretch: var(--wdth-body);
+  font-size: 1rem;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, .tk-display {
+  font-family: var(--font);
+  font-stretch: var(--wdth-display);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+.tk-visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap; border: 0;
+}
+
+.tk-num { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ── Botón ────────────────────────────────────────────────── */
+.tk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: 48px;
+  padding: 0 var(--sp-5);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  font: inherit;
+  font-weight: 700;
+  font-size: var(--fs-md);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--dur-fast), border-color var(--dur-fast),
+    transform var(--dur-fast) var(--ease-out);
+}
+.tk-btn:active:not(:disabled) { transform: translateY(1px); }
+.tk-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.tk-btn--block { width: 100%; }
+
+.tk-btn--primary { background: var(--accent); color: var(--on-accent); }
+.tk-btn--primary:hover:not(:disabled) { background: color-mix(in oklab, var(--accent), white 10%); }
+
+.tk-btn--ghost { background: transparent; color: var(--text); border-color: var(--line-strong); }
+.tk-btn--ghost:hover:not(:disabled) { background: var(--surface-2); }
+
+.tk-btn--link {
+  min-height: 0; padding: 0; background: none; border: 0;
+  color: var(--accent-ink); font-weight: 600; font-size: var(--fs-sm);
+}
+.tk-btn--link:hover { text-decoration: underline; }
+
+/* ── Formularios ──────────────────────────────────────────── */
+.tk-field { display: grid; gap: var(--sp-2); }
+.tk-label { font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+.tk-help { font-size: var(--fs-xs); color: var(--text-muted); margin: 0; }
+.tk-error-text { font-size: var(--fs-xs); color: var(--danger); margin: 0; }
+
+.tk-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 var(--sp-4);
+  background: var(--surface-1);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  font: inherit;
+  font-size: var(--fs-md);
+  transition: border-color var(--dur-fast);
+}
+.tk-input::placeholder { color: var(--text-faint); }
+.tk-input:hover { border-color: color-mix(in oklab, var(--line-strong), white 12%); }
+.tk-input:focus { outline: none; border-color: var(--accent-ink); box-shadow: 0 0 0 3px var(--accent-soft); }
+.tk-input[aria-invalid='true'] { border-color: var(--danger); }
+.tk-input:disabled, .tk-input[readonly] { opacity: 0.7; }
+
+.tk-check { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); cursor: pointer; }
+.tk-check input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+/* ── Avisos ───────────────────────────────────────────────── */
+.tk-alert {
+  display: flex; gap: var(--sp-3); align-items: flex-start;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-control);
+  font-size: var(--fs-sm);
+  border: 1px solid transparent;
+}
+.tk-alert--danger { background: var(--danger-soft); border-color: color-mix(in oklab, var(--danger) 35%, transparent); }
+.tk-alert--warn { background: var(--warn-soft); border-color: color-mix(in oklab, var(--warn) 35%, transparent); }
+.tk-alert--ok { background: var(--ok-soft); border-color: color-mix(in oklab, var(--ok) 35%, transparent); }
+
+/* ── Skeleton ─────────────────────────────────────────────── */
+.tk-skeleton {
+  background: linear-gradient(90deg, var(--surface-1), var(--surface-2), var(--surface-1));
+  background-size: 200% 100%;
+  border-radius: var(--r-control);
+  animation: tk-shimmer 1.4s linear infinite;
+}
+@keyframes tk-shimmer { to { background-position: -200% 0; } }
+
+/* ── Saltar al contenido ──────────────────────────────────── */
+.tk-skip-link {
+  position: absolute; left: var(--sp-4); top: -100px;
+  z-index: var(--z-toast);
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--accent); color: var(--on-accent);
+  border-radius: var(--r-control); font-weight: 700; text-decoration: none;
+}
+.tk-skip-link:focus { top: var(--sp-4); }
+
+/* ── Toast ────────────────────────────────────────────────── */
+.tk-toast-region {
+  position: fixed; inset: auto var(--sp-4) var(--sp-4) var(--sp-4);
+  z-index: var(--z-toast);
+  display: flex; justify-content: center;
+  pointer-events: none;
+}
+.tk-toast {
+  pointer-events: auto;
+  display: flex; align-items: center; gap: var(--sp-3);
+  width: min(100%, 420px);
+  padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4);
+  background: var(--surface-3);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--warn);
+  border-radius: var(--r-control);
+  box-shadow: 0 12px 32px color-mix(in oklab, var(--bg) 70%, transparent);
+  animation: tk-toast-in var(--dur) var(--ease-out);
+}
+.tk-toast__msg { margin: 0; flex: 1; font-size: var(--fs-sm); }
+.tk-toast__close {
+  width: 36px; height: 36px; flex-shrink: 0;
+  background: none; border: 0; border-radius: var(--r-control);
+  color: var(--text-muted); font-size: 1.4rem; line-height: 1; cursor: pointer;
+}
+.tk-toast__close:hover { background: var(--surface-2); color: var(--text); }
+@keyframes tk-toast-in { from { transform: translateY(12px); opacity: 0; } }
+
+/* ── Header ───────────────────────────────────────────────── */
+.tk-header {
+  position: sticky; top: 0;
+  z-index: var(--z-header);
+  height: var(--header-h);
+  background: color-mix(in oklab, var(--bg) 82%, transparent);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .tk-header { background: var(--bg); backdrop-filter: none; }
+}
+.tk-header__inner {
+  max-width: 1200px; height: 100%; margin: 0 auto;
+  padding: 0 var(--sp-4);
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4);
+}
+.tk-header__brand {
+  display: inline-flex; align-items: center;
+  min-height: 44px;
+  color: var(--text); text-decoration: none;
+  font-stretch: var(--wdth-display);
+  font-weight: 800; font-size: 1.5rem; letter-spacing: -0.01em;
+}
+.tk-header__brand img { display: block; max-height: 36px; width: auto; }
+.tk-header__actions { display: flex; align-items: center; gap: var(--sp-2); }
+.tk-header__link {
+  display: inline-flex; align-items: center;
+  min-height: 44px; padding: 0 var(--sp-3);
+  color: var(--text-muted); text-decoration: none; font-weight: 600; font-size: var(--fs-sm);
+  border-radius: var(--r-control);
+}
+.tk-header__link:hover { color: var(--text); background: var(--surface-1); }
+.tk-header__cart {
+  position: relative;
+  display: inline-grid; place-items: center;
+  width: 44px; height: 44px;
+  background: var(--surface-1); color: var(--text);
+  border: 1px solid var(--line); border-radius: var(--r-control);
+  cursor: pointer;
+}
+.tk-header__cart:hover { background: var(--surface-2); }
+.tk-header__badge {
+  position: absolute; top: -6px; right: -6px;
+  min-width: 20px; height: 20px; padding: 0 5px;
+  display: grid; place-items: center;
+  background: var(--accent); color: var(--on-accent);
+  border-radius: var(--r-pill);
+  font-size: 0.75rem; font-weight: 700;
+}

@@ -1,15 +1,15 @@
-import { useState, useEffect, FormEvent, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useEffect, useMemo, useRef, useCallback, type FormEvent } from 'react'
+import { useNavigate, Link } from 'react-router-dom'
 import { loadStripe } from '@stripe/stripe-js'
-import {
-  Elements,
-  PaymentElement,
-  useStripe,
-  useElements,
-} from '@stripe/react-stripe-js'
+import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js'
 
 import { CartSummary } from '@/components/checkout/CartSummary'
-import { useCart } from '@/context/CartContext'
+import { reservationMatchesCart } from '@/lib/checkout'
+import { AgeVerificationModal } from '@/components/checkout/AgeVerificationModal'
+import { Spinner } from '@/components/ui/Spinner'
+import { useCart, unitPriceOf } from '@/context/CartContext'
+import { CONFIG } from '@/config'
+import { formatMoney } from '@/lib/format'
 import {
   createReservation,
   createCheckoutSession,
@@ -18,93 +18,15 @@ import {
   previewCoupon,
 } from '@/services/api'
 import type { CouponPreviewResponse } from '@/types'
+import '@/styles/checkout.css'
 
-import { TicketrakTimer } from '@/components/checkout/CheckoutTimer'
-import { Spinner } from '@/components/ui/Spinner'
-import { AgeVerificationModal } from '@/components/checkout/AgeVerificationModal'
+type Step = 'email' | 'details' | 'preparing' | 'pay'
 
-// ─────────────────────────────────────────────
-// Stripe Form
-// ─────────────────────────────────────────────
-const CheckoutPaymentForm = () => {
-  const stripe = useStripe()
-  const elements = useElements()
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const STEP_INDEX: Record<Step, number> = { email: 0, details: 1, preparing: 2, pay: 2 }
+const STEP_LABELS = ['Correo', 'Tus datos', 'Pago']
 
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!stripe || !elements) return
-
-    setLoading(true)
-    setError(null)
-
-    const { error } = await stripe.confirmPayment({
-      elements,
-      confirmParams: {
-        return_url: `${window.location.origin}/success`,
-      },
-    })
-
-    if (error) {
-      setError(error.message || 'Error en el pago')
-      setLoading(false)
-    }
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="d-flex flex-column gap-3">
-      <PaymentElement />
-
-      {error && <div className="alert alert-danger">{error}</div>}
-
-      <button
-        className="btn btn-primary btn-lg w-100 rounded-pill fw-bold"
-        disabled={loading || !stripe}
-      >
-        {loading ? 'Procesando...' : 'Pagar ahora'}
-      </button>
-    </form>
-  )
-}
-
-// ─────────────────────────────────────────────
-// PAGE
-// ─────────────────────────────────────────────
-export default function CheckoutPage() {
-  const navigate = useNavigate()
-  const { items, totalItems, clearCart } = useCart()
-
-  // 🧠 BASE DEL SISTEMA
-  const currentItem = items[0]
-  const currentEventId = currentItem?.event_id
-  const currentProjectId = currentItem?.project_id
-
-  // 🚨 VALIDACIÓN CRÍTICA
-  const eventIds = new Set(items.map((i) => i.event_id))
-
-  // STATE
-  const [step, setStep] = useState(1)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const [email, setEmail] = useState('')
-  const [customerName, setCustomerName] = useState('')
-  const [contactNumber, setContactNumber] = useState('')
-
-  const [reservationId, setReservationId] = useState<string | null>(null)
-  const [expirationTime, setExpirationTime] = useState<string | null>(null)
-
-  const [clientSecret, setClientSecret] = useState<string | null>(null)
-
-  const [stripeConfig, setStripeConfig] = useState<any>(null)
-  const [initializing, setInitializing] = useState(true)
-
-
-  const [wantsInvoice, setWantsInvoice] = useState(false)
-
-const [billing, setBilling] = useState({
+const EMPTY_BILLING = {
   tax_id: '',
   legal_name: '',
   postal_code: '',
@@ -112,599 +34,619 @@ const [billing, setBilling] = useState({
   neighborhood: '',
   city: '',
   state: '',
-  tax_system: ''
-})
+  tax_system: '',
+}
 
-const [colonias, setColonias] = useState<string[]>([])
-const [loadingCP, setLoadingCP] = useState(false)
+// ─────────────────────────────────────────────
+// Formulario de Stripe
+// ─────────────────────────────────────────────
+function StripePaymentForm({ totalLabel, onBusyChange }: { totalLabel: string; onBusyChange: (b: boolean) => void }) {
+  const stripe = useStripe()
+  const elements = useElements()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-const [ageVerified, setAgeVerified] = useState(() => {
-  // Verificar si ya confirmó edad en esta sesión
-  return sessionStorage.getItem('age_verified') === 'true'
-})
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!stripe || !elements || busy) return
+    setBusy(true)
+    onBusyChange(true)
+    setError(null)
 
-  // ── Cupón de descuento ──
-  // appliedCoupon es SIEMPRE el mejor resultado que hemos visto hasta ahora
-  // en esta sesión de checkout — nunca se pisa con algo peor. Antes, cada
-  // "Aplicar" reemplazaba sin comparar: si el comprador metía primero un
-  // 15% y después, por probar, un código inválido o de menor valor, se
-  // quedaba sin ningún descuento (o con el peor) aunque el 15% siguiera
-  // siendo válido.
-  const [couponInput, setCouponInput] = useState('')
+    const { error } = await stripe.confirmPayment({
+      elements,
+      confirmParams: { return_url: `${window.location.origin}/success` },
+    })
+
+    // Si no hubo error, Stripe ya redirigió.
+    if (error) {
+      setError(error.message || 'No se pudo procesar el pago. Revisa los datos de tu tarjeta.')
+      setBusy(false)
+      onBusyChange(false)
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="tk-panel" aria-labelledby="pay-title">
+      <h2 id="pay-title" className="tk-panel__title">Pago</h2>
+      <PaymentElement />
+      {error && (
+        <div className="tk-alert tk-alert--danger" role="alert">
+          {error}
+        </div>
+      )}
+      <button type="submit" className="tk-btn tk-btn--primary tk-btn--block" disabled={busy || !stripe}>
+        {busy ? 'Procesando pago…' : `Pagar ${totalLabel}`}
+      </button>
+    </form>
+  )
+}
+
+// ─────────────────────────────────────────────
+// Página
+// ─────────────────────────────────────────────
+export default function CheckoutPage() {
+  const navigate = useNavigate()
+  const { items, totalCents, totalItems, clearCart, activeEventId } = useCart()
+
+  const eventId = items[0]?.event_id ?? activeEventId ?? null
+  const projectId = items[0]?.project_id ?? null
+  const currency = items[0]?.currency || CONFIG.CURRENCY
+
+  const [step, setStep] = useState<Step>('email')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [expired, setExpired] = useState(false)
+
+  const [email, setEmail] = useState('')
+  const [emailTouched, setEmailTouched] = useState(false)
+  const [customerName, setCustomerName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [wantsInvoice, setWantsInvoice] = useState(false)
+  const [billing, setBilling] = useState(EMPTY_BILLING)
+  const [colonias, setColonias] = useState<string[]>([])
+  const [loadingCP, setLoadingCP] = useState(false)
+
+  const [reservationId, setReservationId] = useState<string | null>(null)
+  const [expiresAt, setExpiresAt] = useState<string | null>(null)
+  const [clientSecret, setClientSecret] = useState<string | null>(null)
+  const [stripeConfig, setStripeConfig] = useState<{ key: string; account?: string } | null>(null)
+  const [stripeConfigError, setStripeConfigError] = useState(false)
+  const [paying, setPaying] = useState(false)
+
+  const [ageVerified, setAgeVerified] = useState(() => {
+    try {
+      return sessionStorage.getItem('age_verified') === 'true'
+    } catch {
+      return false
+    }
+  })
+
+  // ── Cupón ──
+  // appliedCoupon es siempre el mejor resultado visto: un código peor o
+  // inválido nunca reemplaza a uno que ya daba descuento.
   const [appliedCoupon, setAppliedCoupon] = useState<CouponPreviewResponse | null>(null)
   const [couponMessage, setCouponMessage] = useState<string | null>(null)
-  const [couponChecking, setCouponChecking] = useState(false)
+  const [couponBusy, setCouponBusy] = useState(false)
+  const autoCouponChecked = useRef(false)
 
-  const buildCouponItems = () =>
-    items.map((i) => ({
-      item_id: i.tier.id,
-      quantity: i.quantity,
-      unit_price_cents:
-        i.tier.type === 'DONATION' ? i.donationAmount || i.tier.min_donation_amount : i.tier.price_amount,
-      event_id: i.event_id,
-    }))
+  const discountCents = appliedCoupon?.applied ? Math.min(appliedCoupon.discountCents || 0, totalCents) : 0
+  const finalCents = Math.max(totalCents - discountCents, 0)
+  const emailValid = EMAIL_RE.test(email.trim())
 
-  const discountOf = (r: CouponPreviewResponse | null) => (r?.applied ? r.discountCents || 0 : 0)
+  const couponItems = useMemo(
+    () =>
+      items.map((i) => ({
+        item_id: i.tier.id,
+        quantity: i.quantity,
+        unit_price_cents: unitPriceOf(i),
+        event_id: i.event_id,
+      })),
+    [items],
+  )
 
-  const runCouponPreview = async (code?: string): Promise<CouponPreviewResponse | null> => {
-    if (!currentProjectId || !email) return null
-    try {
-      return await previewCoupon(currentProjectId, {
-        code: code?.trim() || undefined,
-        customer_email: email,
-        items: buildCouponItems(),
+  const runCouponPreview = useCallback(
+    async (code?: string): Promise<CouponPreviewResponse | null> => {
+      if (!projectId || !emailValid) return null
+      try {
+        return await previewCoupon(projectId, {
+          code: code || undefined,
+          customer_email: email.trim(),
+          items: couponItems,
+        })
+      } catch {
+        return null
+      }
+    },
+    [projectId, emailValid, email, couponItems],
+  )
+
+  // ── Stripe: llave pública del proyecto ──
+  useEffect(() => {
+    if (!eventId) return
+    let cancelled = false
+    getPublicSettings(eventId)
+      .then((cfg) => {
+        if (!cancelled && cfg?.stripe_public_key) setStripeConfig({ key: cfg.stripe_public_key, account: cfg.stripe_account })
       })
-    } catch {
-      // Un fallo de red al validar el cupón no debe tumbar el checkout —
-      // el comprador simplemente sigue sin descuento visible.
-      return null
+      .catch(() => {
+        // Solo importa si el proyecto cobra con Stripe; se avisa al llegar al pago.
+        if (!cancelled) setStripeConfigError(true)
+      })
+    return () => {
+      cancelled = true
     }
-  }
+  }, [eventId])
 
-  const handleApplyCoupon = async () => {
-    if (!couponInput.trim()) return
-    setCouponChecking(true)
-    setCouponMessage(null)
+  const stripePromise = useMemo(
+    () => (stripeConfig?.key ? loadStripe(stripeConfig.key, stripeConfig.account ? { stripeAccount: stripeConfig.account } : undefined) : null),
+    [stripeConfig],
+  )
 
-    const result = await runCouponPreview(couponInput)
-    setCouponChecking(false)
-
-    if (!result) {
-      setCouponMessage('No se pudo validar el código, intenta de nuevo.')
-      return
-    }
-
-    const newDiscount = discountOf(result)
-    const currentDiscount = discountOf(appliedCoupon)
-
-    if (newDiscount > currentDiscount) {
-      // Este código (o el automático que trae de vuelta el backend) da más
-      // que lo que ya teníamos — gana y sustituye.
-      setAppliedCoupon(result)
-      setCouponInput('')
-    } else if (result.codeError) {
-      // Código inválido/no aplicable — se muestra el motivo, pero lo que
-      // ya estaba aplicado (si algo) se queda intacto.
-      setCouponMessage(result.codeError)
-    } else if (currentDiscount > 0) {
-      setCouponMessage('Ya tienes aplicado un descuento mejor — se mantiene ese.')
-    } else {
-      setCouponMessage('Ese código no aplica a tu compra.')
-    }
-  }
-
-  // Al tener correo y carrito, buscamos si hay algún descuento AUTOMÁTICO
-  // (sin código) aplicable — el comprador lo ve puesto sin teclear nada.
-  useEffect(() => {
-    if (email && items.length > 0 && !appliedCoupon) {
-      ;(async () => {
-        setCouponChecking(true)
-        const result = await runCouponPreview()
-        if (result?.applied) setAppliedCoupon(result)
-        setCouponChecking(false)
-      })()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [email, items.length])
-
-  // ─────────────────────────────
-  // VALIDAR MULTI EVENTO
-  // ─────────────────────────────
-  useEffect(() => {
-    if (eventIds.size > 1) {
-      setError('No puedes pagar múltiples eventos al mismo tiempo.')
-    }
-  }, [items])
-
-  // ─────────────────────────────
-  // STRIPE CONFIG DINÁMICO
-  // ─────────────────────────────
-  useEffect(() => {
-    const init = async () => {
-      if (!currentEventId) {
-        setInitializing(false)
-        return
+  // ── Crear el cobro ──
+  const preparePayment = useCallback(
+    async (resId: string, couponCode?: string | null, nameOverride?: string) => {
+      if (!projectId || !eventId) return
+      setStep('preparing')
+      setError(null)
+      try {
+        sessionStorage.setItem('checkout_event_id', eventId)
+      } catch {
+        /* sin sessionStorage: la página de éxito no podrá limpiar este carrito */
       }
 
       try {
-        const config = await getPublicSettings(currentEventId)
-
-        setStripeConfig({
-          key: config.stripe_public_key,
-          account: config.stripe_account,
+        const session = await createCheckoutSession({
+          reservation_id: resId,
+          project_uuid: projectId,
+          customer_data: { email: email.trim(), name: (nameOverride ?? customerName).trim() },
+          success_url: `${window.location.origin}/success`,
+          failure_url: `${window.location.origin}/success?status=failed`,
+          pending_url: `${window.location.origin}/success?status=pending`,
+          coupon_code: couponCode || undefined,
         })
-      } catch {
-        setError('Error cargando configuración de pago')
-      } finally {
-        setInitializing(false)
+
+        if (session.isFree) {
+          clearCart()
+          navigate('/success', { state: { sessionToken: session.session_token, free: true } })
+          return
+        }
+
+        if (session.provider === 'mercadopago' || session.provider === 'paypal') {
+          if (!session.redirectUrl) throw new Error('No se pudo generar el enlace de pago.')
+          if (session.provider === 'paypal') sessionStorage.setItem('checkout_pp_project_uuid', projectId)
+          window.location.href = session.redirectUrl
+          return
+        }
+
+        if (!session.clientSecret) throw new Error('No se pudo iniciar el pago.')
+        setClientSecret(session.clientSecret)
+        setStep('pay')
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'No se pudo iniciar el pago.')
       }
-    }
+    },
+    [projectId, eventId, email, customerName, clearCart, navigate],
+  )
 
-    init()
-  }, [currentEventId])
+  const appliedCode = appliedCoupon?.applied ? appliedCoupon.code ?? null : null
 
-  const stripePromise = useMemo(() => {
-    if (!stripeConfig?.key) return null
-
-    return loadStripe(stripeConfig.key, {
-      stripeAccount: stripeConfig.account,
-    })
-  }, [stripeConfig])
-
-  // ─────────────────────────────
-  // STEP 1 - EMAIL
-  // ─────────────────────────────
-  const handleEmailNext = async () => {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError('Email inválido')
+  // ── Paso 1: correo ──
+  const handleEmailSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    setEmailTouched(true)
+    if (!emailValid || busy) return
+    if (!projectId || !eventId) {
+      setError('Tu carrito no tiene un evento válido. Vuelve a elegir tus boletos.')
       return
     }
 
-    if (!currentProjectId) {
-      setError('Carrito inválido')
-      return
-    }
-
-    setLoading(true)
+    setBusy(true)
     setError(null)
 
+    // Descuento automático: se busca una sola vez, al confirmar el correo
+    // (antes se consultaba en cada tecla del campo de correo).
+    let coupon = appliedCoupon
+    if (!autoCouponChecked.current) {
+      autoCouponChecked.current = true
+      const auto = await runCouponPreview()
+      if (auto?.applied) {
+        coupon = auto
+        setAppliedCoupon(auto)
+      }
+    }
+
     try {
-      const data = await getHandshake(email, currentProjectId)
-
-      if (data?.length) {
-        const res = data[0]
-
+      const rows = await getHandshake(email.trim(), projectId)
+      if (rows?.length && reservationMatchesCart(rows, items, eventId)) {
+        const res = rows.find((r) => r.event_id === eventId)!
         setCustomerName(res.customer_name || '')
-        setContactNumber(res.contact_phone || '')
-        setExpirationTime(res.expires_at)
+        setPhone(res.contact_phone || '')
         setReservationId(res.id)
-         const eventId = data[0].event_id
-        if (eventId) {
-          sessionStorage.setItem('checkout_event_id', eventId)
-        }
-        setStep(3)
-        await preparePayment(res.id)
-      } else {
-        setStep(2)
+        setExpiresAt(res.expires_at)
+        setBusy(false)
+        await preparePayment(res.id, coupon?.applied ? coupon.code : null, res.customer_name || '')
+        return
+      }
+      if (rows?.[0]) {
+        setCustomerName((n) => n || rows[0].customer_name || '')
+        setPhone((p) => p || rows[0].contact_phone || '')
       }
     } catch {
-      setStep(2)
-    } finally {
-      setLoading(false)
+      // El handshake solo sirve para retomar un apartado; si falla, seguimos normal.
     }
+    setBusy(false)
+    setStep('details')
   }
 
-  // ─────────────────────────────
-  // STEP 2 - RESERVATION
-  // ─────────────────────────────
-  const handleContactNext = async () => {
-    
-    const eventId = sessionStorage.getItem('current_event_id')
-    if (!currentEventId || !currentProjectId) {
-      setError('Evento inválido')
+  // ── Paso 2: datos y apartado ──
+  const handleDetailsSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (busy || !projectId || !eventId) return
+
+    if (!customerName.trim()) {
+      setError('Escribe tu nombre para emitir los boletos.')
+      return
+    }
+    if (wantsInvoice && (!billing.tax_id || !billing.legal_name || !billing.postal_code || !billing.address)) {
+      setError('Para facturar necesitamos RFC, razón social, código postal y dirección.')
       return
     }
 
-    if (wantsInvoice) {
-      if (!billing.tax_id || !billing.legal_name || !billing.postal_code || !billing.address) {
-        setError('Completa los datos fiscales obligatorios')
-        return
-      }
-    }
-  if (!eventId) {
-    setError('Evento no encontrado')
-    return
-  }
-
-  // 🔥 GUARDAR EVENTO PARA SUCCESS PAGE
-  sessionStorage.setItem('checkout_event_id', eventId)
-
-
-    setLoading(true)
-    setStep(3)
+    setBusy(true)
+    setError(null)
+    setExpired(false)
 
     try {
       const reservation = await createReservation({
-        project_id: currentProjectId,
-        event_id: currentEventId,
-        customer_email: email,
-        customer_name: customerName,
-        contact_phone: contactNumber,
+        project_id: projectId,
+        event_id: eventId,
+        customer_email: email.trim(),
+        customer_name: customerName.trim(),
+        contact_phone: phone,
         billing_details: wantsInvoice ? billing : undefined,
         items: items.map((i) => ({
           tier_id: i.tier.id,
           quantity: i.quantity,
-          donation_amount:
-            i.tier.type === 'DONATION'
-              ? i.donationAmount || i.tier.min_donation_amount
-              : undefined,
+          donation_amount: i.tier.type === 'DONATION' ? unitPriceOf(i) : undefined,
         })),
       })
 
       const res = reservation[0]
-
-      setExpirationTime(res.expires_at)
       setReservationId(res.id)
-
-      await preparePayment(res.id)
-    } catch (err: any) {
-      setError(err.message)
-      setStep(2)
-    } finally {
-      setLoading(false)
+      setExpiresAt(res.expires_at)
+      setBusy(false)
+      await preparePayment(res.id, appliedCode)
+    } catch (err) {
+      setBusy(false)
+      setError(err instanceof Error ? err.message : 'No pudimos apartar tus boletos.')
     }
   }
 
-const handlePostalCodeChange = async (cp: string) => {
-  setBilling(prev => ({ ...prev, postal_code: cp }))
+  // ── Cupón manual ──
+  const handleApplyCoupon = async (code: string) => {
+    if (couponBusy) return
+    setCouponBusy(true)
+    setCouponMessage(null)
+    const result = await runCouponPreview(code)
+    setCouponBusy(false)
 
-  if (cp.length === 5) {
+    if (!result) {
+      setCouponMessage('No se pudo validar el código. Intenta de nuevo.')
+      return
+    }
+
+    const better = (result.applied ? result.discountCents || 0 : 0) > discountCents
+    if (better) {
+      setAppliedCoupon(result)
+      // Si el cobro ya estaba creado, se rehace con el cupón: antes el
+      // descuento se mostraba pero Stripe cobraba el precio completo.
+      if (reservationId && (step === 'pay' || step === 'preparing')) {
+        await preparePayment(reservationId, result.code ?? code)
+      }
+    } else if (result.codeError) {
+      setCouponMessage(result.codeError)
+    } else if (discountCents > 0) {
+      setCouponMessage('Ya tienes un descuento mayor aplicado; se mantiene ese.')
+    } else {
+      setCouponMessage('Ese código no aplica a estos boletos.')
+    }
+  }
+
+  // ── Factura: código postal ──
+  const handlePostalCodeChange = async (cp: string) => {
+    setBilling((prev) => ({ ...prev, postal_code: cp }))
+    if (cp.length !== 5) return
     setLoadingCP(true)
-
     try {
       const res = await fetch(`https://api.zippopotam.us/mx/${cp}`)
       const data = await res.json()
-
-      const places = data.places || []
-      const coloniasList = places.map((p: any) => p['place name'])
-      const state = places[0]?.state || ''
-
-      setColonias(coloniasList)
-
-      setBilling(prev => ({
+      const places: any[] = data.places || []
+      const list = places.map((p) => p['place name'])
+      setColonias(list)
+      setBilling((prev) => ({
         ...prev,
-        state,
-        city: state,
-        neighborhood: coloniasList.length === 1 ? coloniasList[0] : prev.neighborhood
+        state: places[0]?.state || prev.state,
+        neighborhood: list.length === 1 ? list[0] : prev.neighborhood,
       }))
-
     } catch {
       setColonias([])
     } finally {
       setLoadingCP(false)
     }
   }
-}
 
-
-  // ─────────────────────────────
-  // STEP 3 → 4 PAYMENT
-  // ─────────────────────────────
-  const preparePayment = async (resId: string) => {
-    if (!currentProjectId) return
-
-    try {
-      const eventId = sessionStorage.getItem('current_event_id')
-      if (eventId) {
-        sessionStorage.setItem('checkout_event_id', eventId)
-      }
-      const session = await createCheckoutSession({
-        reservation_id: resId,
-        project_uuid: currentProjectId,
-        customer_data: { email, name: customerName },
-        success_url: `${window.location.origin}/success`,
-        failure_url: `${window.location.origin}/success?status=failed`,
-        pending_url: `${window.location.origin}/success?status=pending`,
-        // Si no tecleó nada pero hay un descuento automático vigente, el
-        // backend lo aplica solo — este código solo importa cuando el
-        // comprador sí escribió uno manual.
-        coupon_code: appliedCoupon?.applied && appliedCoupon.code ? appliedCoupon.code : undefined,
-      })
-
-      if (session.isFree) {
-        clearCart()
-        navigate('/success', {
-          state: { sessionToken: session.session_token },
-        })
-        return
-      }
-
-      // Mercado Pago / PayPal: pago por redirección, no hay formulario embebido.
-      if (session.provider === 'mercadopago' || session.provider === 'paypal') {
-        if (!session.redirectUrl) {
-          setError('No se pudo generar el link de pago.')
-          setStep(3)
-          return
-        }
-
-        if (session.provider === 'paypal') {
-          // Necesitamos el project_uuid al volver de PayPal para capturar la orden.
-          sessionStorage.setItem('checkout_pp_project_uuid', currentProjectId)
-        }
-
-        window.location.href = session.redirectUrl
-        return
-      }
-
-      setClientSecret(session?.clientSecret || null)
-      setStep(4)
-    } catch (err: any) {
-      setError(err.message)
-      setStep(3)
-    }
-  }
+  // ── Vencimiento del apartado ──
+  const handleExpire = useCallback(() => {
+    if (paying) return // Stripe ya está confirmando; no interrumpir.
+    setExpired(true)
+    setReservationId(null)
+    setExpiresAt(null)
+    setClientSecret(null)
+    setStep(emailValid ? 'details' : 'email')
+  }, [paying, emailValid])
 
   // ─────────────────────────────
-  // UI STATES
+  // Estados vacíos
   // ─────────────────────────────
-  if (initializing) {
-    return (
-      <div className="vh-100 d-flex align-items-center justify-content-center">
-        <Spinner size={40} />
-      </div>
-    )
-  }
-
   if (totalItems === 0 && !reservationId) {
     return (
-      <div className="container py-5 text-center">
-        <p>No tienes boletos</p>
-        <button onClick={() => navigate('/')} className="btn btn-primary">
-          Ver eventos
-        </button>
+      <div className="tk-checkout">
+        <div className="tk-panel" style={{ maxWidth: 520 }}>
+          <h1 className="tk-panel__title">Tu carrito está vacío</h1>
+          <p className="tk-panel__lead" style={{ margin: 0 }}>
+            Elige boletos en la cartelera y vuelve aquí para pagarlos.
+          </p>
+          <Link to="/" className="tk-btn tk-btn--primary">Ver cartelera</Link>
+        </div>
       </div>
     )
   }
 
-const handleAgeConfirm = () => {
-  setAgeVerified(true)
-}
+  const current = STEP_INDEX[step]
 
-const handleAgeReject = () => {
-  navigate('/', { 
-    state: { ageRejected: true }
-  })
-}
-
-  // ─────────────────────────────
-  // RENDER
-  // ─────────────────────────────
   return (
     <>
-     <AgeVerificationModal
-      isOpen={!ageVerified}
-      onConfirm={handleAgeConfirm}
-      onReject={handleAgeReject}
-    />
-  {ageVerified && (
-    <div className="container py-4" style={{ maxWidth: 900 }}>
-      {expirationTime && (
-        <TicketrakTimer
-          expiresAt={expirationTime}
-          onExpire={() => navigate('/')}
-        />
-      )}
-
-      <div className="row g-4">
-
-        {/* FORM */}
-        <div className="col-lg-7">
-
-          {/* STEP 1 */}
-          {step === 1 && (
-            <div className="card p-4">
-              <h5>Correo</h5>
-
-              <input
-                className="form-control mb-3"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-
-              {error && <p className="text-danger">{error}</p>}
-
-              <button
-                onClick={handleEmailNext}
-                className="btn btn-primary w-100"
-              >
-                {loading ? 'Cargando...' : 'Continuar'}
-              </button>
-            </div>
-          )}
-
-          {/* STEP 2 */}
-          {step === 2 && (
-  <div className="card bg-dark border-secondary border-opacity-25 p-4 rounded-4 shadow-lg">
-    <h2 className="h5 fw-bold text-white mb-4">Información</h2>
-
-    {/* Nombre */}
-    <div className="mb-3">
-      <label className="text-muted small">Nombre</label>
-      <input
-        className="form-control bg-black text-white border-secondary"
-        value={customerName}
-        onChange={(e) => setCustomerName(e.target.value)}
+      <AgeVerificationModal
+        isOpen={!ageVerified}
+        onConfirm={() => setAgeVerified(true)}
+        onReject={() => navigate('/', { state: { ageRejected: true } })}
       />
-    </div>
 
-    {/* Teléfono */}
-    <div className="mb-3">
-      <label className="text-muted small">Teléfono</label>
-      <input
-        className="form-control bg-black text-white border-secondary"
-        value={contactNumber}
-        onChange={(e) =>
-          setContactNumber(e.target.value.replace(/\D/g, ''))
-        }
-      />
-    </div>
+      {ageVerified && (
+        <div className="tk-checkout">
+          <header className="tk-checkout__head">
+            <h1 className="tk-checkout__title">Pagar boletos</h1>
+          </header>
 
-    {/* FACTURACIÓN */}
-    <div className="form-check mt-3">
-      <input
-        className="form-check-input"
-        type="checkbox"
-        checked={wantsInvoice}
-        onChange={(e) => setWantsInvoice(e.target.checked)}
-      />
-      <label className="form-check-label text-white small">
-        Requiero factura
-      </label>
-    </div>
-
-    {wantsInvoice && (
-      <div className="mt-3 d-flex flex-column gap-3">
-
-        <div className="row g-2">
-          <div className="col-6">
-            <input
-              className="form-control"
-              placeholder="RFC"
-              value={billing.tax_id}
-              onChange={(e) =>
-                setBilling({ ...billing, tax_id: e.target.value.toUpperCase() })
-              }
-            />
-          </div>
-
-          <div className="col-6 position-relative">
-            <input
-              className="form-control"
-              placeholder="C.P."
-              maxLength={5}
-              value={billing.postal_code}
-              onChange={(e) =>
-                handlePostalCodeChange(e.target.value.replace(/\D/g, ''))
-              }
-            />
-            {loadingCP && (
-              <span className="position-absolute end-0 top-50 translate-middle-y pe-3 text-muted small">
-                ...
-              </span>
-            )}
-          </div>
-        </div>
-
-        <input
-          className="form-control"
-          placeholder="Razón social"
-          value={billing.legal_name}
-          onChange={(e) =>
-            setBilling({ ...billing, legal_name: e.target.value })
-          }
-        />
-
-        <div className="row g-2">
-          <div className="col-6">
-            <input
-              className="form-control"
-              placeholder="Estado"
-              value={billing.state}
-              readOnly={colonias.length > 0}
-            />
-          </div>
-
-          <div className="col-6">
-            {colonias.length > 0 ? (
-              <select
-                className="form-select"
-                value={billing.neighborhood}
-                onChange={(e) =>
-                  setBilling({ ...billing, neighborhood: e.target.value })
-                }
-              >
-                <option value="">Colonia</option>
-                {colonias.map((c) => (
-                  <option key={c}>{c}</option>
+          <div className="tk-checkout__grid">
+            <div>
+              <ol className="tk-steps" aria-label="Pasos de la compra">
+                {STEP_LABELS.map((label, i) => (
+                  <li
+                    key={label}
+                    data-state={i < current ? 'done' : i === current ? 'current' : 'todo'}
+                    aria-current={i === current ? 'step' : undefined}
+                  >
+                    {label}
+                  </li>
                 ))}
-              </select>
-            ) : (
-              <input
-                className="form-control"
-                placeholder="Colonia"
-                value={billing.neighborhood}
-                onChange={(e) =>
-                  setBilling({ ...billing, neighborhood: e.target.value })
-                }
-              />
-            )}
-          </div>
-        </div>
+              </ol>
 
-        <input
-          className="form-control"
-          placeholder="Dirección"
-          value={billing.address}
-          onChange={(e) =>
-            setBilling({ ...billing, address: e.target.value })
-          }
-        />
-      </div>
-    )}
+              {expired && (
+                <div className="tk-alert tk-alert--warn" role="alert" style={{ marginBottom: 'var(--sp-4)' }}>
+                  Tu apartado venció y los boletos volvieron a la venta. Confirma tus datos para apartarlos de nuevo.
+                </div>
+              )}
 
-    {error && <p className="text-danger small mt-2">{error}</p>}
+              {/* Paso 1 */}
+              {step === 'email' && (
+                <form className="tk-panel" onSubmit={handleEmailSubmit} noValidate aria-labelledby="email-title">
+                  <h2 id="email-title" className="tk-panel__title">¿A qué correo enviamos tus boletos?</h2>
+                  <div className="tk-field">
+                    <label htmlFor="email" className="tk-label">Correo electrónico</label>
+                    <input
+                      id="email"
+                      type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      className="tk-input"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      onBlur={() => setEmailTouched(true)}
+                      aria-invalid={emailTouched && !emailValid}
+                      aria-describedby="email-help"
+                      required
+                      autoFocus
+                    />
+                    {emailTouched && !emailValid ? (
+                      <p id="email-help" className="tk-error-text">Escribe un correo válido, por ejemplo nombre@correo.com.</p>
+                    ) : (
+                      <p id="email-help" className="tk-help">Ahí llegan tus boletos con su código QR.</p>
+                    )}
+                  </div>
+                  {error && <div className="tk-alert tk-alert--danger" role="alert">{error}</div>}
+                  <button type="submit" className="tk-btn tk-btn--primary tk-btn--block" disabled={busy}>
+                    {busy ? 'Revisando…' : 'Continuar'}
+                  </button>
+                </form>
+              )}
 
-    <button
-      className="btn btn-primary w-100 btn-lg rounded-pill fw-bold mt-4"
-      onClick={handleContactNext}
-    >
-      Continuar al pago
-    </button>
-  </div>
-)}
+              {/* Paso 2 */}
+              {step === 'details' && (
+                <form className="tk-panel" onSubmit={handleDetailsSubmit} noValidate aria-labelledby="details-title">
+                  <h2 id="details-title" className="tk-panel__title">Tus datos</h2>
+                  <div className="tk-recap">
+                    <span>Boletos para <strong>{email}</strong></span>
+                    <button type="button" className="tk-btn tk-btn--link" onClick={() => { setError(null); setStep('email') }}>
+                      Cambiar
+                    </button>
+                  </div>
 
-          {/* STEP 3 */}
-          {step === 3 && (
-            <div className="text-center py-5">
-              <Spinner size={40} />
-              <p>Preparando pago...</p>
+                  <div className="tk-row-2">
+                    <div className="tk-field">
+                      <label htmlFor="name" className="tk-label">Nombre completo</label>
+                      <input
+                        id="name"
+                        className="tk-input"
+                        autoComplete="name"
+                        value={customerName}
+                        onChange={(e) => setCustomerName(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <div className="tk-field">
+                      <label htmlFor="phone" className="tk-label">Teléfono <span className="tk-help">(opcional)</span></label>
+                      <input
+                        id="phone"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        className="tk-input"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value.replace(/[^\d+]/g, ''))}
+                      />
+                    </div>
+                  </div>
 
-              {error && (
-                <button
-                  className="btn btn-outline-primary"
-                  onClick={() =>
-                    reservationId && preparePayment(reservationId)
-                  }
+                  <label className="tk-check">
+                    <input type="checkbox" checked={wantsInvoice} onChange={(e) => setWantsInvoice(e.target.checked)} />
+                    Necesito factura
+                  </label>
+
+                  {wantsInvoice && (
+                    <fieldset className="tk-invoice">
+                      <legend className="tk-visually-hidden">Datos de facturación</legend>
+                      <div className="tk-row-2">
+                        <div className="tk-field">
+                          <label htmlFor="rfc" className="tk-label">RFC</label>
+                          <input id="rfc" className="tk-input" value={billing.tax_id} autoComplete="off"
+                            onChange={(e) => setBilling({ ...billing, tax_id: e.target.value.toUpperCase() })} />
+                        </div>
+                        <div className="tk-field">
+                          <label htmlFor="cp" className="tk-label">Código postal</label>
+                          <input id="cp" className="tk-input" inputMode="numeric" maxLength={5} autoComplete="postal-code"
+                            value={billing.postal_code} aria-busy={loadingCP}
+                            onChange={(e) => handlePostalCodeChange(e.target.value.replace(/\D/g, ''))} />
+                        </div>
+                      </div>
+                      <div className="tk-field">
+                        <label htmlFor="legal" className="tk-label">Razón social</label>
+                        <input id="legal" className="tk-input" value={billing.legal_name} autoComplete="organization"
+                          onChange={(e) => setBilling({ ...billing, legal_name: e.target.value })} />
+                      </div>
+                      <div className="tk-row-2">
+                        <div className="tk-field">
+                          <label htmlFor="state" className="tk-label">Estado</label>
+                          <input id="state" className="tk-input" value={billing.state} autoComplete="address-level1"
+                            onChange={(e) => setBilling({ ...billing, state: e.target.value })} />
+                        </div>
+                        <div className="tk-field">
+                          <label htmlFor="colonia" className="tk-label">Colonia</label>
+                          {colonias.length > 1 ? (
+                            <select id="colonia" className="tk-input" value={billing.neighborhood}
+                              onChange={(e) => setBilling({ ...billing, neighborhood: e.target.value })}>
+                              <option value="">Elige tu colonia</option>
+                              {colonias.map((c) => <option key={c}>{c}</option>)}
+                            </select>
+                          ) : (
+                            <input id="colonia" className="tk-input" value={billing.neighborhood}
+                              onChange={(e) => setBilling({ ...billing, neighborhood: e.target.value })} />
+                          )}
+                        </div>
+                      </div>
+                      <div className="tk-field">
+                        <label htmlFor="address" className="tk-label">Calle y número</label>
+                        <input id="address" className="tk-input" value={billing.address} autoComplete="street-address"
+                          onChange={(e) => setBilling({ ...billing, address: e.target.value })} />
+                      </div>
+                    </fieldset>
+                  )}
+
+                  {error && <div className="tk-alert tk-alert--danger" role="alert">{error}</div>}
+
+                  <button type="submit" className="tk-btn tk-btn--primary tk-btn--block" disabled={busy}>
+                    {busy ? 'Apartando boletos…' : 'Continuar al pago'}
+                  </button>
+                </form>
+              )}
+
+              {/* Paso 3: preparando */}
+              {step === 'preparing' && (
+                <div className="tk-panel" aria-live="polite">
+                  {error ? (
+                    <>
+                      <div className="tk-alert tk-alert--danger" role="alert">{error}</div>
+                      <div className="tk-row-2">
+                        <button
+                          type="button"
+                          className="tk-btn tk-btn--primary"
+                          onClick={() => (reservationId ? preparePayment(reservationId, appliedCode) : setStep('details'))}
+                        >
+                          Reintentar
+                        </button>
+                        <button type="button" className="tk-btn tk-btn--ghost" onClick={() => { setError(null); setStep('details') }}>
+                          Revisar mis datos
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="tk-preparing">
+                      <Spinner size={36} />
+                      <p>Preparando tu pago…</p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Paso 3: pago con Stripe */}
+              {step === 'pay' && clientSecret && stripePromise && (
+                <Elements
+                  key={clientSecret}
+                  stripe={stripePromise}
+                  options={{
+                    clientSecret,
+                    locale: 'es-419',
+                    appearance: {
+                      theme: 'night',
+                      variables: {
+                        colorPrimary: CONFIG.THEME.PRIMARY,
+                        colorBackground: CONFIG.THEME.BACKGROUND,
+                        borderRadius: '10px',
+                        fontFamily: 'Archivo Variable, system-ui, sans-serif',
+                      },
+                    },
+                  }}
                 >
-                  Reintentar
-                </button>
+                  <StripePaymentForm totalLabel={formatMoney(finalCents, currency)} onBusyChange={setPaying} />
+                </Elements>
+              )}
+              {step === 'pay' && (!clientSecret || !stripePromise) && (
+                <div className="tk-panel">
+                  <div className="tk-alert tk-alert--danger" role="alert">
+                    {stripeConfigError
+                      ? 'No pudimos cargar el formulario de pago. Recarga la página para intentar de nuevo.'
+                      : 'Cargando el formulario de pago…'}
+                  </div>
+                </div>
               )}
             </div>
-          )}
 
-          {/* STEP 4 */}
-          {step === 4 && clientSecret && stripePromise && (
-            <Elements stripe={stripePromise} options={{ clientSecret }}>
-              <CheckoutPaymentForm />
-            </Elements>
-          )}
+            <aside className="tk-checkout__aside">
+              <CartSummary
+                currency={currency}
+                editable={!reservationId}
+                couponEnabled={step !== 'email' && emailValid}
+                couponBusy={couponBusy || step === 'preparing'}
+                appliedCoupon={appliedCoupon}
+                couponMessage={couponMessage}
+                onApplyCoupon={handleApplyCoupon}
+                expiresAt={expiresAt}
+                onExpire={handleExpire}
+              />
+            </aside>
+          </div>
         </div>
-
-        {/* RESUMEN */}
-        <div className="col-lg-5">
-          <CartSummary
-            customerEmail={email}
-            couponInput={couponInput}
-            onCouponInputChange={setCouponInput}
-            onApplyCoupon={handleApplyCoupon}
-            appliedCoupon={appliedCoupon}
-            couponChecking={couponChecking}
-            couponMessage={couponMessage}
-          />
-        </div>
-
-      </div>
-    </div>
       )}
     </>
   )
