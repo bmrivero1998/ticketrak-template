@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom'
+import { useStripeBuyButton } from '@/hooks/useStripeBuyButton'
 import { LiaHandsHelpingSolid } from 'react-icons/lia'
 import { HiOutlineArrowLeft } from 'react-icons/hi'
 
 export default function DonatePage() {
+  useStripeBuyButton()
   return (
     <div className="donate-page">
       <div className="donate-card">
@@ -48,18 +50,18 @@ export default function DonatePage() {
           justify-content: center;
           padding: 32px 16px;
           background:
-            radial-gradient(circle at top, rgba(99,102,241,0.12), transparent 35%),
-            linear-gradient(to bottom, #f8fafc, #eef2ff);
+            radial-gradient(circle at top, var(--accent-soft), transparent 35%),
+            var(--bg);
         }
 
         .donate-card {
           position: relative;
           width: 100%;
           max-width: 480px;
-          background: white;
+          background: var(--surface-1);
           border-radius: 28px;
           padding: 40px 32px;
-          box-shadow: 0 10px 40px rgba(0,0,0,0.08);
+          box-shadow: 0 10px 40px color-mix(in oklab, var(--bg) 60%, transparent);
           text-align: center;
         }
 
@@ -67,30 +69,30 @@ export default function DonatePage() {
           position: absolute;
           inset: 0;
           pointer-events: none;
-          background: radial-gradient(circle at top right, rgba(99,102,241,0.08), transparent 30%);
+          background: radial-gradient(circle at top right, var(--accent-soft), transparent 30%);
         }
 
         .donate-header-icon {
           width: 80px;
           height: 80px;
-          background: rgba(99,102,241,0.12);
+          background: var(--accent-soft);
           border-radius: 50%;
           display: flex;
           align-items: center;
           justify-content: center;
           margin: 0 auto 24px;
-          color: #4f46e5;
+          color: var(--accent-ink);
         }
 
         h1 {
           font-size: 2rem;
           font-weight: 800;
           margin-bottom: 16px;
-          color: #111827;
+          color: var(--text);
         }
 
         .description {
-          color: #6b7280;
+          color: var(--text-muted);
           font-size: 1rem;
           line-height: 1.6;
           margin-bottom: 32px;
@@ -102,7 +104,7 @@ export default function DonatePage() {
 
         .small-note {
           font-size: 0.75rem;
-          color: #9ca3af;
+          color: var(--text-muted);
           margin-top: 16px;
         }
 
@@ -115,8 +117,8 @@ export default function DonatePage() {
           align-items: center;
           gap: 8px;
           padding: 12px 24px;
-          background: #f3f4f6;
-          color: #374151;
+          background: var(--surface-2);
+          color: var(--text);
           text-decoration: none;
           border-radius: 40px;
           font-weight: 600;
@@ -124,7 +126,7 @@ export default function DonatePage() {
         }
 
         .back-button:hover {
-          background: #e5e7eb;
+          background: var(--line);
           transform: translateY(-2px);
         }
       `}</style>

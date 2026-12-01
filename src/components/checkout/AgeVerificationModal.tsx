@@ -1,5 +1,6 @@
 // src/components/checkout/AgeVerificationModal.tsx
 import { useState } from 'react'
+import { useDialog } from '@/hooks/useDialog'
 import { BiCheckCircle, BiErrorCircle } from 'react-icons/bi'
 
 interface AgeVerificationModalProps {
@@ -9,6 +10,8 @@ interface AgeVerificationModalProps {
 }
 
 export function AgeVerificationModal({ isOpen, onConfirm, onReject }: AgeVerificationModalProps) {
+  // Sin Escape: hay que responder la pregunta para continuar.
+  const dialogRef = useDialog(isOpen)
   const [day, setDay] = useState('')
   const [month, setMonth] = useState('')
   const [year, setYear] = useState('')
@@ -65,13 +68,13 @@ export function AgeVerificationModal({ isOpen, onConfirm, onReject }: AgeVerific
 
   return (
     <div className="age-modal-overlay">
-      <div className="age-modal">
+      <div className="age-modal" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="age-title">
         <div className="age-modal-content">
           <div className="age-modal-icon">
             🍺
           </div>
 
-          <h2>¿Eres mayor de 18 años?</h2>
+          <h2 id="age-title">¿Eres mayor de 18 años?</h2>
 
           <p className="age-modal-description">
             Para comprar boletos en Ticketrak, necesitamos confirmar que eres mayor de edad.
@@ -82,8 +85,10 @@ export function AgeVerificationModal({ isOpen, onConfirm, onReject }: AgeVerific
           <form onSubmit={handleSubmit}>
             <div className="age-modal-fields">
               <div className="age-field">
-                <label>Día</label>
+                <label htmlFor="age-day">Día</label>
                 <input
+                  id="age-day"
+                  inputMode="numeric"
                   type="number"
                   placeholder="DD"
                   value={day}
@@ -93,8 +98,10 @@ export function AgeVerificationModal({ isOpen, onConfirm, onReject }: AgeVerific
                 />
               </div>
               <div className="age-field">
-                <label>Mes</label>
+                <label htmlFor="age-month">Mes</label>
                 <input
+                  id="age-month"
+                  inputMode="numeric"
                   type="number"
                   placeholder="MM"
                   value={month}
@@ -104,8 +111,10 @@ export function AgeVerificationModal({ isOpen, onConfirm, onReject }: AgeVerific
                 />
               </div>
               <div className="age-field">
-                <label>Año</label>
+                <label htmlFor="age-year">Año</label>
                 <input
+                  id="age-year"
+                  inputMode="numeric"
                   type="number"
                   placeholder="AAAA"
                   value={year}
@@ -161,7 +170,7 @@ export function AgeVerificationModal({ isOpen, onConfirm, onReject }: AgeVerific
         }
 
         .age-modal-content {
-          background: #1a1a1a;
+          background: var(--surface-2);
           border-radius: 32px;
           padding: 32px 28px;
           text-align: center;
@@ -209,7 +218,7 @@ export function AgeVerificationModal({ isOpen, onConfirm, onReject }: AgeVerific
         .age-field input {
           width: 100%;
           padding: 12px 8px;
-          background: #0a0a0a;
+          background: var(--bg);
           border: 1px solid #374151;
           border-radius: 12px;
           color: white;
@@ -219,12 +228,12 @@ export function AgeVerificationModal({ isOpen, onConfirm, onReject }: AgeVerific
 
         .age-field input:focus {
           outline: none;
-          border-color: #f97316;
+          border-color: var(--accent);
         }
 
         .age-modal-error {
           background: rgba(239, 68, 68, 0.15);
-          color: #ef4444;
+          color: var(--danger);
           padding: 10px;
           border-radius: 12px;
           font-size: 0.8rem;
@@ -253,14 +262,14 @@ export function AgeVerificationModal({ isOpen, onConfirm, onReject }: AgeVerific
         }
 
         .age-btn-reject:hover {
-          border-color: #ef4444;
-          color: #ef4444;
+          border-color: var(--danger);
+          color: var(--danger);
         }
 
         .age-btn-confirm {
           flex: 1;
           padding: 14px;
-          background: #f97316;
+          background: var(--accent);
           border: none;
           border-radius: 40px;
           color: white;
@@ -270,7 +279,7 @@ export function AgeVerificationModal({ isOpen, onConfirm, onReject }: AgeVerific
         }
 
         .age-btn-confirm:hover {
-          background: #ea580c;
+          background: color-mix(in oklab, var(--accent), white 10%);
           transform: translateY(-2px);
         }
 

@@ -1,4 +1,5 @@
 import { useCart } from '@/context/CartContext'
+import { useDialog } from '@/hooks/useDialog'
 import { useNavigate } from 'react-router-dom'
 
 interface Props {
@@ -6,15 +7,11 @@ interface Props {
   onClose: () => void
 }
 
-const formatCurrency = (cents: number, currency: string) => {
-  return new Intl.NumberFormat('es-MX', {
-    style: 'currency',
-    currency,
-  }).format(cents / 100)
-}
+import { formatMoney as formatCurrency } from '@/lib/format'
 
 export function TicketVaultModal({ isOpen, onClose }: Props) {
-  const { cartMap, clearCart } = useCart()
+  const dialogRef = useDialog(isOpen, onClose)
+  const { cartMap, setActiveEvent, removeEventCart } = useCart()
   const navigate = useNavigate()
 
   const events = Object.entries(cartMap)
@@ -22,35 +19,29 @@ export function TicketVaultModal({ isOpen, onClose }: Props) {
   if (!isOpen) return null
 
   const handleCheckout = (eventId: string) => {
-    // 🔥 IMPORTANTE: setear el evento activo antes de ir a checkout
-    sessionStorage.setItem('current_event_id', eventId)
-
+    setActiveEvent(eventId)
     onClose()
-
-    setTimeout(() => {
-      navigate('/checkout')
-    }, 150)
+    navigate('/checkout')
   }
 
-  const handleRemoveEvent = (eventId: string) => {
-    sessionStorage.setItem('current_event_id', eventId)
-    clearCart()
-  }
+  // Antes fijaba este evento como "activo" para poder borrarlo, y el evento
+  // que el comprador estaba viendo dejaba de ser el activo.
+  const handleRemoveEvent = (eventId: string) => removeEventCart(eventId)
 
   return (
     <div className="vault-overlay">
-      <div className="vault-modal">
+      <div className="vault-modal" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="cart-title">
 
         {/* HEADER */}
         <div className="d-flex justify-content-between align-items-center mb-4">
-          <h3 className="fw-bold text-white mb-0">🎟️ Tus pedidos</h3>
-          <button className="btn-close btn-close-white" onClick={onClose} />
+          <h3 id="cart-title" className="fw-bold text-white mb-0">Tu carrito</h3>
+          <button className="btn-close btn-close-white" onClick={onClose} aria-label="Cerrar carrito" />
         </div>
 
         {/* EMPTY */}
         {events.length === 0 && (
           <div className="text-center py-5 text-white-50">
-            No has agregado boletos aún
+            Tu carrito está vacío.
           </div>
         )}
 
@@ -133,7 +124,7 @@ export function TicketVaultModal({ isOpen, onClose }: Props) {
                     className="btn btn-primary w-100 rounded-pill fw-bold"
                     onClick={() => handleCheckout(eventId)}
                   >
-                    Pagar este evento →
+                    Ir a pagar
                   </button>
 
                 </div>
@@ -162,7 +153,7 @@ export function TicketVaultModal({ isOpen, onClose }: Props) {
           max-width: 600px;
           max-height: 90vh;
           overflow-y: auto;
-          background: #0f0f0f;
+          background: var(--surface-1);
           border-radius: 20px;
           padding: 1.5rem;
           border: 1px solid rgba(255,255,255,0.1);

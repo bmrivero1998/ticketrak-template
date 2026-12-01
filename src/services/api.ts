@@ -12,7 +12,6 @@ import type {
   ReserveResponse,
   CheckoutSessionRequest,
   CheckoutSessionResponse,
-  CheckoutSessionStatus,
   Ticket,
   ResponseApi,
   CouponPreviewItem,
@@ -20,6 +19,21 @@ import type {
 } from '@/types'
 
 // ─── CORE REQUEST ────────────────────────────────────────────────────────────
+
+/**
+ * El worker responde errores como `{ error: "texto" }` en los handlers y como
+ * `{ error: { code, message } }` en el manejador global (404, 500). Antes se
+ * hacía `new Error(json.error)` y el comprador veía "[object Object]".
+ */
+export function extractErrorMessage(json: any, status?: number): string {
+  const err = json?.error
+  if (typeof err === 'string' && err.trim()) return err
+  if (err && typeof err === 'object' && typeof err.message === 'string') return err.message
+  if (typeof json?.message === 'string' && json.message.trim()) return json.message
+  if (status === 404) return 'No encontramos lo que buscabas.'
+  if (status && status >= 500) return 'El servidor no respondió. Intenta de nuevo en un momento.'
+  return 'No se pudo completar la solicitud.'
+}
 
 /**
  * Función base para peticiones privadas y públicas.
@@ -46,8 +60,18 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     error: 'Invalid JSON response',
   }))
 
+  // Sesión de comprador vencida o inválida: se borra el token y se manda a
+  // iniciar sesión. Antes /auth redirigía a /vault por ver un token, /vault
+  // fallaba con él y el comprador quedaba atrapado sin poder salir.
+  if (res.status === 401 && fanToken) {
+    localStorage.removeItem('MT_FAN_TOKEN')
+    if (!window.location.pathname.startsWith('/auth')) {
+      window.location.assign('/auth?sesion=vencida')
+    }
+  }
+
   if (!res.ok || json.success === false) {
-    throw new Error(json.error ?? `Error ${res.status}`)
+    throw new Error(extractErrorMessage(json, res.status))
   }
 
   // Caso 1: Estructura estándar de Metritrak { success: true, data: T }
@@ -115,10 +139,6 @@ export async function createCheckoutSession(
     method: 'POST',
     body: JSON.stringify(payload),
   })
-}
-
-export async function getCheckoutStatus(sessionId: string): Promise<CheckoutSessionStatus> {
-  return request<CheckoutSessionStatus>(`/tr/engine/handshacke/${sessionId}`)
 }
 
 /**
@@ -192,10 +212,13 @@ export async function getMyTickets(): Promise<any> {
 }
 
 /**
- * Genera la URL para añadir un boleto específico a Google Wallet.
+ * Genera la URL para añadir un boleto a Google Wallet. Antes apuntaba a
+ * /tr/vault/ticket/:id/google-wallet, que no existe en el worker, y el botón
+ * siempre fallaba.
  */
 export async function getTicketGoogleWallet(ticketId: string): Promise<{ url: string }> {
-  return request<{ url: string }>(`/tr/vault/ticket/${ticketId}/google-wallet`)
+  const data = await request<{ walletLink?: string }>(`/tr/issuance/tickets/${ticketId}/wallet-link`)
+  return { url: data.walletLink ?? '' }
 }
 
 

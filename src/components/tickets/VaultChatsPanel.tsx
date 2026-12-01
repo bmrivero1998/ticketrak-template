@@ -77,7 +77,7 @@ export function VaultChatsPanel() {
           margin-bottom: 10px;
           cursor: pointer;
           transition: border-color 0.15s, background 0.15s;
-          font-family: 'Barlow', sans-serif;
+          font-family: var(--font);
         }
         .chat-list-item:hover {
           border-color: rgba(255,255,255,0.25);
@@ -89,7 +89,7 @@ export function VaultChatsPanel() {
           font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
           padding: 2px 8px; border-radius: 100px;
         }
-        .chat-list-status.open { background: rgba(34,197,94,0.15); color: #4ade80; }
+        .chat-list-status.open { background: rgba(34,197,94,0.15); color: var(--ok); }
         .chat-list-status.other { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.55); }
         .chat-list-message {
           font-size: 13px; color: rgba(255,255,255,0.55); margin: 6px 0 4px;

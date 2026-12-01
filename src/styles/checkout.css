@@ -1,0 +1,173 @@
+/* Checkout: formulario por pasos + talón del pedido. */
+
+.tk-checkout {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: var(--sp-5) var(--sp-4) var(--sp-7);
+}
+
+.tk-checkout__head { margin-bottom: var(--sp-6); }
+.tk-checkout__title { font-size: var(--fs-2xl); margin: 0; }
+.tk-checkout__sub { margin: var(--sp-2) 0 0; color: var(--text-muted); }
+
+.tk-checkout__grid {
+  display: grid;
+  gap: var(--sp-6);
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 900px) {
+  .tk-checkout__grid { grid-template-columns: minmax(0, 7fr) minmax(320px, 5fr); align-items: start; }
+  .tk-checkout__aside { position: sticky; top: calc(var(--header-h) + var(--sp-4)); }
+}
+/* En móvil el talón va primero: el comprador ve qué está pagando. */
+@media (max-width: 899px) {
+  .tk-checkout__aside { order: -1; }
+}
+
+/* ── Pasos ────────────────────────────────────────────────── */
+.tk-steps {
+  display: flex;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-5);
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.tk-steps li {
+  flex: 1;
+  display: flex; align-items: center; gap: var(--sp-2);
+  padding-top: var(--sp-3);
+  border-top: 2px solid var(--line);
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  counter-increment: step;
+}
+.tk-steps li::before {
+  content: counter(step);
+  display: inline-grid; place-items: center;
+  width: 24px; height: 24px; flex-shrink: 0;
+  border-radius: var(--r-pill);
+  border: 1px solid currentColor;
+  font-size: var(--fs-xs);
+}
+.tk-steps li[data-state='done'] { color: var(--text-muted); border-top-color: var(--accent); }
+.tk-steps li[data-state='current'] { color: var(--text); border-top-color: var(--accent); }
+.tk-steps li[data-state='current']::before { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+.tk-panel {
+  display: grid;
+  gap: var(--sp-5);
+  padding: var(--sp-5);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+}
+.tk-panel__title { font-size: var(--fs-lg); margin: 0; }
+.tk-panel__lead { margin: calc(var(--sp-4) * -1) 0 0; color: var(--text-muted); font-size: var(--fs-sm); }
+
+.tk-row-2 { display: grid; gap: var(--sp-4); grid-template-columns: 1fr; }
+@media (min-width: 560px) { .tk-row-2 { grid-template-columns: 1fr 1fr; } }
+
+.tk-invoice {
+  display: grid; gap: var(--sp-4);
+  padding-top: var(--sp-4);
+  border-top: 1px dashed var(--line);
+}
+
+.tk-recap {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3);
+  font-size: var(--fs-sm); color: var(--text-muted);
+}
+.tk-recap strong { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+
+.tk-preparing { display: grid; justify-items: center; gap: var(--sp-3); padding: var(--sp-6) 0; color: var(--text-muted); }
+
+/* ── Talón ────────────────────────────────────────────────── */
+.tk-stub {
+  --notch: 14px;
+  position: relative;
+  background: var(--surface-2);
+  border-radius: var(--r-card);
+  overflow: hidden;
+}
+.tk-stub__top { display: flex; gap: var(--sp-4); align-items: center; padding: var(--sp-5) var(--sp-5) var(--sp-4); }
+.tk-stub__poster {
+  width: 64px; height: 80px; flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--surface-3);
+}
+.tk-stub__event { min-width: 0; }
+.tk-stub__name { font-size: var(--fs-xl); margin: 0; }
+.tk-stub__count { margin: var(--sp-1) 0 0; color: var(--text-muted); font-size: var(--fs-sm); }
+.tk-stub__empty { padding: 0 var(--sp-5) var(--sp-4); color: var(--text-muted); margin: 0; }
+
+.tk-stub__lines { list-style: none; margin: 0; padding: 0 var(--sp-5) var(--sp-4); display: grid; gap: var(--sp-3); }
+.tk-stub__line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: var(--sp-3);
+  align-items: baseline;
+}
+.tk-stub__qty { color: var(--accent-ink); font-weight: 700; }
+.tk-stub__tier { font-weight: 600; overflow-wrap: anywhere; }
+.tk-stub__tier small { display: block; font-weight: 400; color: var(--text-muted); font-size: var(--fs-xs); }
+.tk-stub__amount { font-weight: 600; }
+.tk-stub__remove {
+  align-self: center;
+  width: 32px; height: 32px;
+  background: none; border: 0; border-radius: var(--r-control);
+  color: var(--text-muted); font-size: 1.25rem; line-height: 1; cursor: pointer;
+}
+.tk-stub__remove:hover { background: var(--surface-3); color: var(--text); }
+
+/* Perforación: dos muescas del color del fondo y una línea punteada entre ellas. */
+.tk-stub__perf {
+  position: relative;
+  height: calc(var(--notch) * 2);
+}
+.tk-stub__perf::before {
+  content: '';
+  position: absolute; inset: 50% calc(var(--notch) + var(--sp-2)) auto;
+  border-top: 2px dashed var(--line-strong);
+}
+.tk-stub__perf::after {
+  content: '';
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(circle at 0 50%, var(--bg) var(--notch), transparent calc(var(--notch) + 0.5px)),
+    radial-gradient(circle at 100% 50%, var(--bg) var(--notch), transparent calc(var(--notch) + 0.5px));
+}
+
+.tk-stub__bottom { display: grid; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5) var(--sp-5); }
+.tk-stub__coupon { display: grid; gap: var(--sp-2); }
+.tk-stub__coupon-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-2); }
+.tk-stub__coupon .tk-help { min-height: 1.2em; }
+
+.tk-stub__totals {
+  display: grid; grid-template-columns: 1fr auto;
+  gap: var(--sp-1) var(--sp-4);
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+.tk-stub__totals dt { color: var(--text-muted); font-weight: 400; }
+.tk-stub__totals dd { margin: 0; text-align: right; }
+.tk-stub__discount { color: var(--ok); }
+.tk-stub__total-label { align-self: end; color: var(--text) !important; font-weight: 700 !important; font-size: var(--fs-md); }
+.tk-stub__total {
+  font-stretch: var(--wdth-display);
+  font-size: var(--fs-xl); font-weight: 800; line-height: 1;
+}
+
+.tk-hold {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--surface-3);
+  border-radius: var(--r-control);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+.tk-hold strong { color: var(--text); font-size: var(--fs-lg); font-weight: 700; }
+.tk-hold--urgent { background: var(--warn-soft); }
+.tk-hold--urgent strong { color: var(--warn); }

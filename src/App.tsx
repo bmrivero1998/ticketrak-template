@@ -1,146 +1,103 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { CartProvider } from '@/context/CartContext';
-import { CONFIG } from '@/config';
-import HomePage from '@/pages/HomePage';
-import EventDetailPage from '@/pages/EventDetailPage';
-import CheckoutPage from '@/pages/CheckoutPage';
-import SuccessPage from '@/pages/SuccessPage';
-import { Header } from './components/layout/Header';
-import AuthPage from './pages/AuthPage';
-import VaultPage from './pages/VaultPage';
-import { Footer } from './components/layout/Footer';
+import { lazy, Suspense, type ReactNode } from 'react'
+import { BrowserRouter, MemoryRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { CartProvider } from '@/context/CartContext'
+import HomePage from '@/pages/HomePage'
+import EventDetailPage from '@/pages/EventDetailPage'
+import { Header } from './components/layout/Header'
+import { Footer } from './components/layout/Footer'
+import { ScrollToTop } from './components/ui/ScrollToTop'
+import { Spinner } from './components/ui/Spinner'
 
-import DonatePage from './pages/DonatePage';
-import { TermsPage } from './pages/TermsPage';
-import { PrivacyPage } from './pages/PrivacyPage';
-import { LegalPage } from './pages/LegalPage';
-import { ScrollToTop } from './components/ui/ScrollToTop';
+// La cartelera y el detalle del evento van en el bundle inicial (son la
+// entrada). Lo demás se carga al navegar: el checkout trae Stripe, la bóveda
+// trae Firebase y html2canvas, y no tienen por qué frenar la primera carga.
+const CheckoutPage = lazy(() => import('@/pages/CheckoutPage'))
+const SuccessPage = lazy(() => import('@/pages/SuccessPage'))
+const AuthPage = lazy(() => import('@/pages/AuthPage'))
+const VaultPage = lazy(() => import('@/pages/VaultPage'))
+const DonatePage = lazy(() => import('@/pages/DonatePage'))
+const TermsPage = lazy(() => import('@/pages/TermsPage').then((m) => ({ default: m.TermsPage })))
+const PrivacyPage = lazy(() => import('@/pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage })))
+const LegalPage = lazy(() => import('@/pages/LegalPage').then((m) => ({ default: m.LegalPage })))
 
-// --- HELPERS ---
-const hexToRgb = (hex: string) => {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  return `${r}, ${g}, ${b}`;
-};
-
-// --- COMPONENTES DE DISEÑO ---
-function Layout({ children }: { children: React.ReactNode }) {
+function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="ticketrak-container">
-      <main className="container-fluid py-4" style={{ minHeight: '80vh' }}>
-        {children}
+      <main id="contenido" className="container-fluid py-4" style={{ minHeight: '80dvh' }}>
+        <Suspense
+          fallback={
+            <div className="d-flex justify-content-center py-5" role="status" aria-live="polite">
+              <Spinner size={40} />
+              <span className="tk-visually-hidden">Cargando…</span>
+            </div>
+          }
+        >
+          {children}
+        </Suspense>
       </main>
     </div>
-  );
+  )
 }
 
-// Vista compacta para embeber como sección (solo 3 eventos)
+/**
+ * Vista compacta para embeber la cartelera como sección de otro sitio.
+ * Va dentro de un MemoryRouter: las tarjetas usan <Link> y sin router
+ * truenan (antes este modo se rompía al montar).
+ */
 function FeaturedSection() {
-  // Aquí HomePage debería recibir una prop para limitar a 3 y emitir el click
-  // o puedes manejar el evento click globalmente en el contenedor
   const handleWidgetClick = () => {
-    const event = new CustomEvent('metritrak:go_to_store', {
-      detail: { source: 'featured_widget' }
-    });
-    window.dispatchEvent(event);
-    
-    // Redirección al MFE completo (ajusta según tu ruta de producción)
-    window.location.href = '/tienda'; 
-  };
+    window.dispatchEvent(new CustomEvent('metritrak:go_to_store', { detail: { source: 'featured_widget' } }))
+    window.location.href = '/tienda'
+  }
 
   return (
-    <div onClick={handleWidgetClick} style={{ cursor: 'pointer' }}>
-      <HomePage/>
-    </div>
-  );
+    <MemoryRouter>
+      <div onClickCapture={handleWidgetClick} style={{ cursor: 'pointer' }}>
+        <HomePage />
+      </div>
+    </MemoryRouter>
+  )
 }
 
-// --- APP PRINCIPAL ---
 interface AppProps {
-  mode?: 'full' | 'featured';
+  mode?: 'full' | 'featured'
 }
 
 export default function App({ mode = 'full' }: AppProps) {
-  const theme = CONFIG.THEME;
-
-  const dynamicStyles = `
-    :root {
-      --bs-primary: ${theme.PRIMARY};
-      --bs-primary-rgb: ${hexToRgb(theme.PRIMARY)};
-      --bs-secondary: ${theme.SECONDARY};
-      --bs-secondary-rgb: ${hexToRgb(theme.SECONDARY)};
-      --bs-body-bg: ${theme.BACKGROUND};
-      --bs-body-color: ${theme.TEXT};
-      --bs-secondary-color: ${theme.TEXT_SECONDARY};
-      --tk-primary: ${theme.PRIMARY};
-      --tk-bg: ${theme.BACKGROUND};
-    }
-
-    .btn-primary {
-      --bs-btn-bg: var(--bs-primary);
-      --bs-btn-border-color: var(--bs-primary);
-      --bs-btn-hover-bg: var(--bs-primary);
-      --bs-btn-hover-border-color: var(--bs-primary);
-      --bs-btn-active-bg: var(--bs-primary);
-      filter: brightness(0.95);
-    }
-
-    .btn-outline-primary {
-      --bs-btn-color: var(--bs-primary);
-      --bs-btn-border-color: var(--bs-primary);
-    }
-
-    .text-primary { color: var(--bs-primary) !important; }
-    .text-muted { color: var(--bs-secondary-color) !important; }
-
-    body { 
-      background-color: var(--bs-body-bg);
-      color: var(--bs-body-color);
-      margin: 0;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    }
-  `;
-
-  // MODO SECCIÓN (Featured 3 eventos)
   if (mode === 'featured') {
     return (
       <CartProvider>
-        <style>{dynamicStyles}</style>
         <FeaturedSection />
       </CartProvider>
-    );
+    )
   }
 
-  // MODO FULL (Tienda completa)
   return (
     <BrowserRouter>
       <CartProvider>
-          <ScrollToTop /> 
+        <ScrollToTop />
+        <a className="tk-skip-link" href="#contenido">Saltar al contenido</a>
         <Header />
-        <style>{dynamicStyles}</style>
         <Routes>
-          {/* Páginas principales */}
           <Route path="/" element={<Layout><HomePage /></Layout>} />
           <Route path="/evento/:slug" element={<Layout><EventDetailPage /></Layout>} />
           <Route path="/auth" element={<Layout><AuthPage /></Layout>} />
           <Route path="/vault" element={<Layout><VaultPage /></Layout>} />
           <Route path="/checkout" element={<Layout><CheckoutPage /></Layout>} />
           <Route path="/success" element={<Layout><SuccessPage /></Layout>} />
-          
-          {/* Páginas legales */}
+
           <Route path="/terms" element={<Layout><TermsPage /></Layout>} />
           <Route path="/privacy" element={<Layout><PrivacyPage /></Layout>} />
           <Route path="/legal" element={<Layout><LegalPage /></Layout>} />
-          
-          {/* Donaciones */}
+
           <Route path="/donate" element={<Layout><DonatePage /></Layout>} />
-          
-          {/* 404 - Redirección */}
+
+          {/* El footer enlazaba a /events, que nunca existió */}
+          <Route path="/events" element={<Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-        <Footer/>
+        <Footer />
       </CartProvider>
     </BrowserRouter>
-  );
+  )
 }

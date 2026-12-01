@@ -1,26 +1,20 @@
 import { formatDateShort } from '@/config'
+import { useDialog } from '@/hooks/useDialog'
+import { formatMoney } from '@/lib/format'
+import { isTicketUsable } from '@/types'
 
 export function EventTicketsPanel({ event, onClose, onSelectTicket }: any) {
+  const dialogRef = useDialog(Boolean(event), onClose)
   if (!event) return null
 
-  const active = event.tickets.filter(
-    (t: any) => t.status !== 'USED' && t.status !== 'EXPIRED'
-  )
-
-  const used = event.tickets.filter(
-    (t: any) => t.status === 'USED'
-  )
-
-  const expired = event.tickets.filter(
-    (t: any) => t.status === 'EXPIRED'
-  )
+  // Antes todo lo que no fuera USED/EXPIRED caía en "Activos" con su QR,
+  // incluidos los boletos reembolsados o revocados.
+  const active = event.tickets.filter((t: any) => isTicketUsable(t.status))
+  const used = event.tickets.filter((t: any) => t.status === 'USED')
+  const voided = event.tickets.filter((t: any) => !isTicketUsable(t.status) && t.status !== 'USED')
 
   
-const transformTierCost = (cost: number, currency: string): string => {
-    if (cost === 0) return 'Gratis'
-    const fomatedCost = cost / 100 // Asumiendo que el costo viene en centavos
-    return new Intl.NumberFormat('es-MX', { style: 'currency', currency }).format(fomatedCost)
-}
+const transformTierCost = (cost: number): string => (cost === 0 ? 'Gratis' : formatMoney(cost))
 
   const renderGroup = (title: string, list: any[], variant: string) => {
     if (!list.length) return null
@@ -42,7 +36,7 @@ const transformTierCost = (cost: number, currency: string): string => {
 
               {/* 💡 Info real */}
               <small className="opacity-50">
-                {t.tier_type === 'FREE' ? 'Gratis' : `${transformTierCost(t.amount_paid, 'MXN')}`}
+                {t.tier_type === 'FREE' ? 'Gratis' : transformTierCost(t.amount_paid)}
               </small>
             </button>
           ))}
@@ -53,7 +47,7 @@ const transformTierCost = (cost: number, currency: string): string => {
 
   return (
     <div className="panel-backdrop">
-      <div className="panel">
+      <div className="panel" ref={dialogRef} role="dialog" aria-modal="true" aria-label={event ? `Boletos de ${event.event_name}` : "Boletos"}>
 
         {/* HEADER */}
         <div className="d-flex justify-content-between align-items-start mb-3">
@@ -64,12 +58,13 @@ const transformTierCost = (cost: number, currency: string): string => {
             </small>
           </div>
 
-          <button onClick={onClose} className="btn-close btn-close-white" />
+          <button onClick={onClose} className="btn-close btn-close-white" aria-label="Cerrar" />
         </div>
 
         {/* IMAGEN */}
         <img
           src={event.poster_image_url}
+          alt={`Póster de ${event.event_name}`}
           className="w-100 rounded mb-4"
           style={{ maxHeight: 180, objectFit: 'cover' }}
         />
@@ -77,7 +72,7 @@ const transformTierCost = (cost: number, currency: string): string => {
         {/* GRUPOS */}
         {renderGroup('Activos', active, 'success')}
         {renderGroup('Usados', used, 'secondary')}
-        {renderGroup('Expirados', expired, 'danger')}
+        {renderGroup('Sin validez', voided, 'danger')}
 
       </div>
 
@@ -95,7 +90,7 @@ const transformTierCost = (cost: number, currency: string): string => {
           width: 420px;
           max-width: 100%;
           height: 100%;
-          background: #0f0f0f;
+          background: var(--surface-1);
           padding: 20px;
           overflow-y: auto;
           animation: slideIn 0.25s ease;

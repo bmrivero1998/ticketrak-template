@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from 'react'
+import { useStripeBuyButton } from '@/hooks/useStripeBuyButton'
 import {
   useSearchParams,
   useLocation,
@@ -19,6 +20,7 @@ import { GiSparkles } from 'react-icons/gi'
 type PaymentStatus = 'success' | 'processing' | 'error' | 'loading'
 
 export default function SuccessPage() {
+  useStripeBuyButton()
   const [searchParams] = useSearchParams()
   const location = useLocation()
   const navigate = useNavigate()
@@ -26,6 +28,7 @@ export default function SuccessPage() {
   const [status, setStatus] = useState<PaymentStatus>('loading')
   const [message, setMessage] = useState('')
   const hasClearedRef = useRef(false)
+  const captureStartedRef = useRef(false)
 
   const clearCorrectEvent = () => {
     const eventId = sessionStorage.getItem('checkout_event_id')
@@ -54,6 +57,19 @@ export default function SuccessPage() {
       const payerId = searchParams.get('PayerID')
 
       if (ppOrderId && payerId) {
+        const capturedKey = `pp_captured:${ppOrderId}`
+        // Recarga después de capturar: antes se borraba el proyecto y la
+        // recarga mostraba "No pudimos confirmar tu pago" aunque sí se cobró.
+        if (sessionStorage.getItem(capturedKey)) {
+          setStatus('success')
+          setMessage('Tu pago con PayPal fue confirmado y tus boletos ya están en camino.')
+          clearCorrectEvent()
+          return
+        }
+        // StrictMode monta dos veces en desarrollo: una sola captura por orden.
+        if (captureStartedRef.current) return
+        captureStartedRef.current = true
+
         const projectUuid = sessionStorage.getItem('checkout_pp_project_uuid')
 
         if (!projectUuid) {
@@ -66,6 +82,7 @@ export default function SuccessPage() {
 
         try {
           await capturePayPalOrder(ppOrderId, projectUuid)
+          sessionStorage.setItem(capturedKey, '1')
           sessionStorage.removeItem('checkout_pp_project_uuid')
           setStatus('success')
           setMessage(
@@ -151,8 +168,10 @@ export default function SuccessPage() {
         case 'processing':
           setStatus('processing')
           setMessage(
-            'Estamos confirmando tu pago. Esto puede tardar unos minutos.'
+            'Estamos confirmando tu pago. Te enviaremos tus boletos por correo en cuanto se acredite.'
           )
+          // El cobro ya está en curso: el carrito no debe invitar a pagar otra vez.
+          clearCorrectEvent()
           break
 
         case 'requires_payment_method':
@@ -298,20 +317,20 @@ export default function SuccessPage() {
           justify-content: center;
           padding: 32px 16px;
           background:
-            radial-gradient(circle at top, rgba(99,102,241,0.12), transparent 35%),
-            linear-gradient(to bottom, #f8fafc, #eef2ff);
+            radial-gradient(circle at top, var(--accent-soft), transparent 35%),
+            var(--bg);
         }
 
         .success-card {
           position: relative;
           width: 100%;
           max-width: 720px;
-          background: white;
+          background: var(--surface-1);
           border-radius: 28px;
           padding: 40px 32px;
           box-shadow:
-            0 10px 40px rgba(0,0,0,0.08),
-            0 2px 8px rgba(0,0,0,0.04);
+            0 10px 40px color-mix(in oklab, var(--bg) 60%, transparent),
+            0 2px 8px color-mix(in oklab, var(--bg) 60%, transparent);
           overflow: hidden;
         }
 
@@ -320,7 +339,7 @@ export default function SuccessPage() {
           inset: 0;
           pointer-events: none;
           background:
-            radial-gradient(circle at top right, rgba(99,102,241,0.08), transparent 30%);
+            radial-gradient(circle at top right, var(--accent-soft), transparent 30%);
         }
 
         .status-icon {
@@ -334,18 +353,18 @@ export default function SuccessPage() {
         }
 
         .status-icon.success {
-          background: rgba(34,197,94,0.12);
-          color: #16a34a;
+          background: var(--ok-soft);
+          color: var(--ok);
         }
 
         .status-icon.processing {
-          background: rgba(245,158,11,0.12);
-          color: #d97706;
+          background: var(--warn-soft);
+          color: var(--warn);
         }
 
         .status-icon.error {
-          background: rgba(239,68,68,0.12);
-          color: #dc2626;
+          background: var(--danger-soft);
+          color: var(--danger);
         }
 
         h1 {
@@ -353,12 +372,12 @@ export default function SuccessPage() {
           font-size: 2rem;
           font-weight: 800;
           margin-bottom: 12px;
-          color: #111827;
+          color: var(--text);
         }
 
         .message {
           text-align: center;
-          color: #6b7280;
+          color: var(--text-muted);
           font-size: 1rem;
           line-height: 1.7;
           max-width: 520px;
@@ -371,8 +390,8 @@ export default function SuccessPage() {
           align-items: flex-start;
           padding: 16px;
           border-radius: 16px;
-          background: #f9fafb;
-          border: 1px solid #ececec;
+          background: var(--surface-2);
+          border: 1px solid var(--line);
           margin-bottom: 14px;
         }
 
@@ -380,23 +399,23 @@ export default function SuccessPage() {
           width: 38px;
           height: 38px;
           border-radius: 12px;
-          background: rgba(99,102,241,0.12);
+          background: var(--accent-soft);
           display: flex;
           align-items: center;
           justify-content: center;
-          color: #4f46e5;
+          color: var(--accent-ink);
           flex-shrink: 0;
         }
 
         .success-box strong {
           display: block;
           margin-bottom: 4px;
-          color: #111827;
+          color: var(--text);
         }
 
         .success-box p {
           margin: 0;
-          color: #6b7280;
+          color: var(--text-muted);
           font-size: 0.92rem;
           line-height: 1.5;
         }
@@ -408,10 +427,10 @@ export default function SuccessPage() {
           background:
             linear-gradient(
               135deg,
-              rgba(99,102,241,0.06),
-              rgba(168,85,247,0.08)
+              var(--accent-soft),
+              var(--accent-soft)
             );
-          border: 1px solid rgba(99,102,241,0.12);
+          border: 1px solid var(--accent-soft);
         }
 
         .donation-header {
@@ -420,18 +439,18 @@ export default function SuccessPage() {
           gap: 10px;
           font-size: 1.1rem;
           margin-bottom: 14px;
-          color: #111827;
+          color: var(--text);
         }
 
         .donation-card p {
-          color: #4b5563;
+          color: var(--text-muted);
           line-height: 1.7;
           margin-bottom: 12px;
         }
 
         .donation-small {
           font-size: 0.92rem;
-          color: #6b7280;
+          color: var(--text-muted);
         }
 
         .donation-embed {
@@ -444,15 +463,15 @@ export default function SuccessPage() {
           margin-top: 24px;
           padding: 14px 18px;
           border-radius: 14px;
-          background: rgba(245,158,11,0.1);
-          color: #92400e;
+          background: var(--warn-soft);
+          color: var(--warn);
           text-align: center;
           font-weight: 500;
         }
 
         .error-banner {
-          background: rgba(239,68,68,0.1);
-          color: #991b1b;
+          background: var(--danger-soft);
+          color: var(--danger);
         }
 
         .actions {
@@ -474,17 +493,17 @@ export default function SuccessPage() {
         }
 
         .main-button.success {
-          background: #16a34a;
+          background: var(--ok);
           color: white;
         }
 
         .main-button.processing {
-          background: #d97706;
+          background: var(--warn);
           color: white;
         }
 
         .main-button.error {
-          background: #dc2626;
+          background: var(--danger);
           color: white;
         }
 
@@ -502,8 +521,8 @@ export default function SuccessPage() {
           width: 54px;
           height: 54px;
           border-radius: 50%;
-          border: 4px solid #e5e7eb;
-          border-top-color: #4f46e5;
+          border: 4px solid var(--line);
+          border-top-color: var(--accent-ink);
           margin: 0 auto 20px;
           animation: spin 0.9s linear infinite;
         }

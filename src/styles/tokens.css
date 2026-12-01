@@ -1,0 +1,94 @@
+/*
+ * Ticketrak · tokens de diseño
+ *
+ * La tienda es marca blanca: cada cliente define 5 colores en CONFIG.THEME
+ * (ver src/theme.ts, que los escribe como --brand-*). Todo lo demás se deriva
+ * de ellos aquí, así que un cambio de marca nunca deja colores sueltos.
+ *
+ * Reglas:
+ *  - Un solo acento: --accent (el primario del cliente). Para TEXTO sobre
+ *    fondo oscuro se usa --accent-ink, una versión aclarada que pasa AA
+ *    (el azul por defecto #124cb8 sobre negro daba 2.7:1).
+ *  - Superficies por mezcla con el fondo, nunca hex sueltos.
+ *  - Radios: --r-card para contenedores, --r-control para botones e inputs,
+ *    --r-pill solo para chips y contadores.
+ */
+
+:root {
+  /* Marca (los sobreescribe theme.ts en runtime) */
+  --brand-primary: #124cb8;
+  --brand-bg: #09090b;
+  --brand-text: #e4e5e7;
+  --brand-text-muted: #a1a2a5;
+
+  /* Superficies */
+  --bg: var(--brand-bg);
+  --surface-1: color-mix(in oklab, var(--bg), white 4%);
+  --surface-2: color-mix(in oklab, var(--bg), white 8%);
+  --surface-3: color-mix(in oklab, var(--bg), white 13%);
+  --line: color-mix(in oklab, var(--bg), white 14%);
+  --line-strong: color-mix(in oklab, var(--bg), white 26%);
+
+  /* Texto */
+  --text: var(--brand-text);
+  --text-muted: var(--brand-text-muted);
+  --text-faint: color-mix(in oklab, var(--brand-text-muted), var(--bg) 25%);
+
+  /* Acento */
+  --accent: var(--brand-primary);
+  --accent-ink: color-mix(in oklab, var(--brand-primary) 55%, white);
+  --accent-soft: color-mix(in oklab, var(--brand-primary) 18%, var(--bg));
+  --on-accent: #ffffff;
+
+  /* Logo de la plataforma Ticketrak ("Trak"); no es un acento de interfaz. */
+  --platform-mark: #f97316;
+
+  /* Estados (uno por intención) */
+  --ok: #3ccf8e;
+  --ok-soft: color-mix(in oklab, #3ccf8e 14%, var(--bg));
+  --warn: #f2b84b;
+  --warn-soft: color-mix(in oklab, #f2b84b 14%, var(--bg));
+  --danger: #ff6b6b;
+  --danger-soft: color-mix(in oklab, #ff6b6b 14%, var(--bg));
+
+  /* Tipografía: una familia, el ancho hace el trabajo de "display" */
+  --font: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --wdth-display: 72%;
+  --wdth-body: 100%;
+
+  --fs-xs: 0.8125rem;
+  --fs-sm: 0.9375rem;
+  --fs-md: 1.0625rem;
+  --fs-lg: 1.375rem;
+  --fs-xl: 2rem;
+  --fs-2xl: clamp(2.25rem, 5vw + 1rem, 3.75rem);
+
+  /* Espacio */
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.5rem;
+  --sp-6: 2rem;
+  --sp-7: 3rem;
+
+  /* Forma */
+  --r-card: 16px;
+  --r-control: 10px;
+  --r-pill: 999px;
+
+  /* Movimiento */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 120ms;
+  --dur: 220ms;
+
+  /* Capas (única escala de z-index) */
+  --z-sticky: 100;
+  --z-bar: 200;
+  --z-header: 300;
+  --z-modal: 1000;
+  --z-toast: 1100;
+
+  /* Alto del header fijo, para offsets de sticky */
+  --header-h: 70px;
+}

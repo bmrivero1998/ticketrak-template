@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useDialog } from '@/hooks/useDialog'
 import { QRCodeSVG } from 'qrcode.react'
 import html2canvas from 'html2canvas'
 import { getTicketGoogleWallet, getTicketRefundRequest, startVendorChat, type RefundRequest } from '@/services/api'
@@ -24,6 +25,7 @@ const refundStatusLabels: Record<string, string> = {
 }
 
 export function VaultTicketModal({ isOpen, onClose, ticket, event }: Props) {
+  const dialogRef = useDialog(isOpen && Boolean(ticket), onClose)
   const exportRef = useRef<HTMLDivElement>(null)
 
   const [isProcessing, setIsProcessing] = useState(false)
@@ -133,9 +135,10 @@ export function VaultTicketModal({ isOpen, onClose, ticket, event }: Props) {
     try {
       setIsAddingWallet(true)
       const res = await getTicketGoogleWallet(ticket.ticket_id)
-      if (res.url) window.open(res.url, '_blank')
-    } catch {
-      alert('No disponible')
+      if (res.url) window.open(res.url, '_blank', 'noopener')
+      else alert('Google Wallet no está disponible para este boleto.')
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Google Wallet no está disponible para este boleto.')
     } finally {
       setIsAddingWallet(false)
     }
@@ -145,7 +148,6 @@ export function VaultTicketModal({ isOpen, onClose, ticket, event }: Props) {
     <>
       {/* Estilos inyectados */}
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800&family=Barlow:wght@400;500&display=swap');
 
         .vault-overlay {
           position: fixed;
@@ -243,7 +245,7 @@ export function VaultTicketModal({ isOpen, onClose, ticket, event }: Props) {
         }
 
         .btn-wallet {
-          font-family: 'Barlow Condensed', sans-serif;
+          font-family: var(--font); font-stretch: var(--wdth-display);
           font-size: 15px;
           font-weight: 700;
           letter-spacing: 0.06em;
@@ -252,7 +254,7 @@ export function VaultTicketModal({ isOpen, onClose, ticket, event }: Props) {
           border-radius: 10px;
           padding: 13px 20px;
           background: #fff;
-          color: #111;
+          color: var(--surface-1);
           display: flex;
           align-items: center;
           justify-content: center;
@@ -266,7 +268,7 @@ export function VaultTicketModal({ isOpen, onClose, ticket, event }: Props) {
         .btn-wallet:disabled { opacity: 0.5; cursor: not-allowed; }
 
         .btn-ghost {
-          font-family: 'Barlow Condensed', sans-serif;
+          font-family: var(--font); font-stretch: var(--wdth-display);
           font-size: 14px;
           font-weight: 600;
           letter-spacing: 0.08em;
@@ -315,7 +317,7 @@ export function VaultTicketModal({ isOpen, onClose, ticket, event }: Props) {
       </div>
 
       {/* 👁️ MODAL */}
-      <div className="vault-overlay">
+      <div className="vault-overlay" ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Boleto ${ticket.tier_name}`}>
         {/* Botón cerrar */}
         <button className="btn-close-modal" onClick={onClose} aria-label="Cerrar">
           ✕
@@ -341,7 +343,7 @@ export function VaultTicketModal({ isOpen, onClose, ticket, event }: Props) {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
                   <div style={{
-                    fontFamily: "'Barlow Condensed', sans-serif",
+                    fontFamily: 'var(--font)', fontStretch: 'var(--wdth-display)',
                     fontSize: 11,
                     fontWeight: 700,
                     letterSpacing: '0.12em',
@@ -352,7 +354,7 @@ export function VaultTicketModal({ isOpen, onClose, ticket, event }: Props) {
                     Talón de ingreso
                   </div>
                   <div style={{
-                    fontFamily: "'Barlow Condensed', sans-serif",
+                    fontFamily: 'var(--font)', fontStretch: 'var(--wdth-display)',
                     fontSize: 13,
                     fontWeight: 600,
                     color: '#374151',
@@ -362,7 +364,7 @@ export function VaultTicketModal({ isOpen, onClose, ticket, event }: Props) {
                   </div>
                 </div>
                 <div style={{
-                  fontFamily: "'Barlow Condensed', sans-serif",
+                  fontFamily: 'var(--font)', fontStretch: 'var(--wdth-display)',
                   fontSize: 11,
                   fontWeight: 700,
                   letterSpacing: '0.12em',

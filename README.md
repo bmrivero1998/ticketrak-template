@@ -14,7 +14,7 @@ Plantilla React + Vite + TypeScript para el flujo público de venta de boletos d
 | Ruta | Descripción |
 |------|-------------|
 | `/` | Cartelera de eventos |
-| `/events/:id` | Detalle del evento + selección de boletos |
+| `/evento/:slug` | Detalle del evento + selección de boletos |
 | `/checkout` | Confirmación y pago (Stripe) |
 | `/success?session_id=...` | Página de éxito post-pago |
 
@@ -93,12 +93,24 @@ SuccessPage (?session_id=...)
   → Muestra estado (complete / open / expired)
 ```
 
-## Nota importante
+## Diseño
 
-En `EventDetailPage`, el `event_id` se guarda en `sessionStorage` bajo la clave `current_event_id` cuando el usuario navega al detalle. `CheckoutPage` lo lee desde ahí para crear la reserva. Asegúrate de que `EventDetailPage` haga:
+Los colores salen de `CONFIG.THEME` (5 valores por cliente). `src/theme.ts` los escribe como variables CSS y
+`src/styles/tokens.css` deriva todo lo demás: superficies, un acento legible sobre fondo oscuro (`--accent-ink`)
+y los estados. No uses hex sueltos en componentes nuevos; usa los tokens.
 
-```tsx
-sessionStorage.setItem('current_event_id', id!)
+- Tipografía: Archivo (variable, autoalojada). Los titulares usan el eje de ancho condensado.
+- Radios: `--r-card` (16px) para contenedores, `--r-control` (10px) para botones e inputs.
+- Dinero y fechas: siempre con `formatMoney` / `formatDate` de `src/lib/format.ts`.
+
+## Pruebas
+
+```bash
+npm test        # vitest
+npm run build   # tsc + vite
 ```
 
-al montarse. Esto ya está implementado — solo asegúrate de no borrarlo accidentalmente.
+## Carrito y evento activo
+
+El carrito guarda un carrito por evento (`localStorage`). El evento activo lo fija `setActiveEvent()` del
+`CartContext` (lo llama el detalle del evento) y se recuerda en `sessionStorage` para sobrevivir recargas.
