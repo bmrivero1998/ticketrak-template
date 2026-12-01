@@ -16,7 +16,7 @@ export function Footer() {
               </span>
               <p className="text-white-50 mt-2" style={{ fontSize: '0.9rem' }}>
                 Hecho por fans, para fans. <br />
-                Sin transas, sin fees culeros.
+                Sin transas ni cargos ocultos.
               </p>
             </div>
           </div>

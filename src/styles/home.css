@@ -1,0 +1,89 @@
+/* Cartelera */
+
+.tk-home {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--sp-4) var(--sp-4) var(--sp-7);
+  display: grid;
+  gap: var(--sp-6);
+}
+
+.tk-home__head { display: grid; gap: var(--sp-5); }
+@media (min-width: 900px) {
+  .tk-home__head { grid-template-columns: minmax(0, 1fr) minmax(360px, 480px); align-items: end; }
+}
+.tk-home__title { font-size: var(--fs-2xl); margin: 0; max-width: 16ch; }
+
+.tk-home__filters { display: grid; gap: var(--sp-2); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 560px) {
+  .tk-home__filters:has(select) { grid-template-columns: minmax(0, 1fr) max-content; }
+}
+
+.tk-home__section { font-size: var(--fs-lg); margin: 0 0 var(--sp-4); }
+
+.tk-home__grid {
+  display: grid;
+  gap: var(--sp-6) var(--sp-5);
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+@media (max-width: 479px) {
+  .tk-home__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5) var(--sp-3); }
+}
+
+.tk-home__empty {
+  display: grid; justify-items: start; gap: var(--sp-4);
+  padding: var(--sp-6);
+  background: var(--surface-1);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-card);
+  color: var(--text-muted);
+}
+.tk-home__empty p { margin: 0; }
+.tk-home__more { display: flex; justify-content: center; }
+
+/* Próximo evento */
+.tk-feature {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+  color: var(--text);
+  text-decoration: none;
+  isolation: isolate;
+}
+.tk-feature__poster {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  transition: transform 600ms var(--ease-out);
+}
+.tk-feature:hover .tk-feature__poster { transform: scale(1.02); }
+.tk-feature__text { display: grid; gap: var(--sp-2); justify-items: start; padding: var(--sp-5); }
+@media (min-width: 900px) {
+  .tk-feature { grid-template-columns: 3fr 2fr; }
+  .tk-feature__poster { aspect-ratio: auto; height: 100%; min-height: 380px; }
+  .tk-feature__text { align-content: end; padding: var(--sp-6); }
+}
+.tk-feature__when { margin: 0; color: var(--accent-ink); font-weight: 700; font-size: var(--fs-sm); }
+.tk-feature__name { margin: 0; font-size: clamp(2rem, 3vw + 1rem, 3rem); }
+.tk-feature__place { margin: 0; color: var(--text-muted); }
+.tk-feature__cta { margin-top: var(--sp-3); }
+
+/* Tarjeta de evento */
+.tk-card { display: grid; gap: var(--sp-1); color: var(--text); text-decoration: none; }
+.tk-card__poster {
+  overflow: hidden;
+  aspect-ratio: 4 / 5;
+  border-radius: var(--r-card);
+  background: var(--surface-2);
+  margin-bottom: var(--sp-2);
+}
+.tk-card__poster img { width: 100%; height: 100%; object-fit: cover; transition: transform 500ms var(--ease-out); }
+.tk-card:hover .tk-card__poster img { transform: scale(1.03); }
+.tk-card:focus-visible { outline: none; }
+.tk-card:focus-visible .tk-card__poster { outline: 2px solid var(--accent-ink); outline-offset: 3px; }
+.tk-card__date { margin: 0; color: var(--accent-ink); font-weight: 700; font-size: var(--fs-xs); }
+.tk-card__name { margin: 0; font-size: var(--fs-lg); }
+.tk-card__artist,
+.tk-card__place { margin: 0; color: var(--text-muted); font-size: var(--fs-sm); overflow-wrap: anywhere; }

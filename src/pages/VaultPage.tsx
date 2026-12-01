@@ -75,22 +75,21 @@ export default function VaultPage() {
     return (
       <div className="container py-4 vault-page">
         <style>{`
-          @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap');
-          .vault-page { font-family: 'Barlow', sans-serif; }
-          .vault-title { font-family: 'Barlow Condensed', sans-serif; font-size: 32px; font-weight: 800; letter-spacing: 0.02em; line-height: 1; margin: 0; }
+          .vault-page { font-family: var(--font); }
+          .vault-title { font-family: var(--font); font-stretch: var(--wdth-display); font-size: 32px; font-weight: 800; letter-spacing: 0.02em; line-height: 1; margin: 0; }
           .vault-tabs { display: flex; gap: 8px; margin-bottom: 20px; }
-          .vault-tab { font-family: 'Barlow Condensed', sans-serif; font-size: 14px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; border-radius: 100px; padding: 8px 18px; border: 1.5px solid rgba(255,255,255,0.18); background: transparent; color: rgba(255,255,255,0.55); cursor: pointer; transition: all 0.15s; }
+          .vault-tab { font-family: var(--font); font-stretch: var(--wdth-display); font-size: 14px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; border-radius: 100px; padding: 8px 18px; border: 1.5px solid rgba(255,255,255,0.18); background: transparent; color: rgba(255,255,255,0.55); cursor: pointer; transition: all 0.15s; }
           .vault-tab:hover { border-color: rgba(255,255,255,0.4); color: rgba(255,255,255,0.85); }
-          .vault-tab.active { background: #fff; border-color: #fff; color: #111; }
-          .filter-pill { font-family: 'Barlow Condensed', sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; border-radius: 100px !important; padding: 7px 16px !important; border: 1.5px solid rgba(255,255,255,0.18) !important; background: transparent !important; color: rgba(255,255,255,0.55) !important; }
-          .filter-pill.active { background: #fff !important; border-color: #fff !important; color: #111 !important; }
+          .vault-tab.active { background: #fff; border-color: #fff; color: var(--surface-1); }
+          .filter-pill { font-family: var(--font); font-stretch: var(--wdth-display); font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; border-radius: 100px !important; padding: 7px 16px !important; border: 1.5px solid rgba(255,255,255,0.18) !important; background: transparent !important; color: rgba(255,255,255,0.55) !important; }
+          .filter-pill.active { background: #fff !important; border-color: #fff !important; color: var(--surface-1) !important; }
           .vault-loading { min-height: 40vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; color: rgba(255,255,255,0.5); font-size: 14px; }
           .vault-empty-state { min-height: 40vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 2rem; color: #fff; }
           .vault-empty-icon { font-size: 52px; margin-bottom: 16px; line-height: 1; }
-          .vault-empty-state h4 { font-family: 'Barlow Condensed', sans-serif; font-size: 24px; font-weight: 700; margin-bottom: 8px; }
+          .vault-empty-state h4 { font-family: var(--font); font-stretch: var(--wdth-display); font-size: 24px; font-weight: 700; margin-bottom: 8px; }
           .vault-no-results { text-align: center; padding: 48px 20px; color: rgba(255,255,255,0.4); }
           .vault-no-results-icon { font-size: 36px; margin-bottom: 12px; }
-          .vault-no-results h5 { font-family: 'Barlow Condensed', sans-serif; font-size: 20px; font-weight: 700; color: rgba(255,255,255,0.6); margin-bottom: 6px; }
+          .vault-no-results h5 { font-family: var(--font); font-stretch: var(--wdth-display); font-size: 20px; font-weight: 700; color: rgba(255,255,255,0.6); margin-bottom: 6px; }
         `}</style>
 
         <div className="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-3">
@@ -164,10 +163,9 @@ export default function VaultPage() {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap');
 
         .vault-page {
-          font-family: 'Barlow', sans-serif;
+          font-family: var(--font);
         }
 
         /* Loading */
@@ -179,7 +177,7 @@ export default function VaultPage() {
           justify-content: center;
           gap: 16px;
           color: rgba(255,255,255,0.5);
-          font-family: 'Barlow', sans-serif;
+          font-family: var(--font);
           font-size: 14px;
         }
 
@@ -193,7 +191,7 @@ export default function VaultPage() {
           text-align: center;
           padding: 2rem;
           color: #fff;
-          font-family: 'Barlow', sans-serif;
+          font-family: var(--font);
         }
         .vault-empty-icon {
           font-size: 52px;
@@ -201,7 +199,7 @@ export default function VaultPage() {
           line-height: 1;
         }
         .vault-empty-state h4 {
-          font-family: 'Barlow Condensed', sans-serif;
+          font-family: var(--font); font-stretch: var(--wdth-display);
           font-size: 24px;
           font-weight: 700;
           margin-bottom: 8px;
@@ -209,7 +207,7 @@ export default function VaultPage() {
 
         /* Header */
         .vault-title {
-          font-family: 'Barlow Condensed', sans-serif;
+          font-family: var(--font); font-stretch: var(--wdth-display);
           font-size: 32px;
           font-weight: 800;
           letter-spacing: 0.02em;
@@ -227,7 +225,7 @@ export default function VaultPage() {
           background: rgba(255,255,255,0.07) !important;
           border: 1.5px solid rgba(255,255,255,0.1) !important;
           color: #fff !important;
-          font-family: 'Barlow', sans-serif;
+          font-family: var(--font);
           font-size: 14px;
           transition: border-color 0.2s;
         }
@@ -240,7 +238,7 @@ export default function VaultPage() {
 
         /* Filter pills */
         .filter-pill {
-          font-family: 'Barlow Condensed', sans-serif;
+          font-family: var(--font); font-stretch: var(--wdth-display);
           font-size: 13px;
           font-weight: 700;
           letter-spacing: 0.08em;
@@ -259,14 +257,14 @@ export default function VaultPage() {
         .filter-pill.active {
           background: #fff !important;
           border-color: #fff !important;
-          color: #111 !important;
+          color: var(--surface-1) !important;
         }
 
         /* Results count */
         .results-label {
           font-size: 12px;
           color: rgba(255,255,255,0.4);
-          font-family: 'Barlow Condensed', sans-serif;
+          font-family: var(--font); font-stretch: var(--wdth-display);
           letter-spacing: 0.06em;
           text-transform: uppercase;
         }
@@ -278,7 +276,7 @@ export default function VaultPage() {
           padding: 0;
           cursor: pointer;
           text-decoration: underline;
-          font-family: 'Barlow', sans-serif;
+          font-family: var(--font);
         }
         .clear-filters:hover { color: #fff; }
 
@@ -327,7 +325,7 @@ export default function VaultPage() {
           top: 10px;
           right: 10px;
           z-index: 2;
-          font-family: 'Barlow Condensed', sans-serif;
+          font-family: var(--font); font-stretch: var(--wdth-display);
           font-size: 11px;
           font-weight: 700;
           letter-spacing: 0.1em;
@@ -343,7 +341,7 @@ export default function VaultPage() {
           flex: 1;
         }
         .event-card-date {
-          font-family: 'Barlow Condensed', sans-serif;
+          font-family: var(--font); font-stretch: var(--wdth-display);
           font-size: 12px;
           font-weight: 600;
           letter-spacing: 0.1em;
@@ -352,7 +350,7 @@ export default function VaultPage() {
           margin-bottom: 6px;
         }
         .event-card-name {
-          font-family: 'Barlow Condensed', sans-serif;
+          font-family: var(--font); font-stretch: var(--wdth-display);
           font-size: 20px;
           font-weight: 800;
           color: #fff;
@@ -366,7 +364,7 @@ export default function VaultPage() {
         }
 
         .btn-ver-boletos {
-          font-family: 'Barlow Condensed', sans-serif;
+          font-family: var(--font); font-stretch: var(--wdth-display);
           font-size: 13px;
           font-weight: 700;
           letter-spacing: 0.08em;
@@ -398,7 +396,7 @@ export default function VaultPage() {
 
         /* Logout */
         .btn-logout {
-          font-family: 'Barlow Condensed', sans-serif;
+          font-family: var(--font); font-stretch: var(--wdth-display);
           font-size: 13px;
           font-weight: 700;
           letter-spacing: 0.08em;
@@ -423,11 +421,11 @@ export default function VaultPage() {
           text-align: center;
           padding: 48px 20px;
           color: rgba(255,255,255,0.4);
-          font-family: 'Barlow', sans-serif;
+          font-family: var(--font);
         }
         .vault-no-results-icon { font-size: 36px; margin-bottom: 12px; }
         .vault-no-results h5 {
-          font-family: 'Barlow Condensed', sans-serif;
+          font-family: var(--font); font-stretch: var(--wdth-display);
           font-size: 20px;
           font-weight: 700;
           color: rgba(255,255,255,0.6);
@@ -531,7 +529,7 @@ export default function VaultPage() {
 
                   {/* Imagen */}
                   <div className="event-card-img">
-                    <img src={ev.poster_image_url} alt={ev.event_name} />
+                    <img src={ev.poster_image_url} alt="" />
                     <span className={`event-status-badge ${ev.status === 'FINISHED' ? 'bg-secondary' : 'bg-success'}`}>
                       {ev.status === 'FINISHED' ? 'Finalizado' : 'Activo'}
                     </span>

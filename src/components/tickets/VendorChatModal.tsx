@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useDialog } from '@/hooks/useDialog'
 import { getChat, sendChatMessage, type Aclaracion, type ChatMessage } from '@/services/api'
 import { Spinner } from '../ui/Spinner'
 import { useLiveChatV2 } from '@/hooks/useLiveChatV2'
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function VendorChatModal({ isOpen, onClose, chatUuid, vendorEmail }: Props) {
+  const dialogRef = useDialog(isOpen, onClose)
   const [chat, setChat] = useState<Aclaracion | null>(null)
   const [draft, setDraft] = useState('')
   const [isSending, setIsSending] = useState(false)
@@ -122,7 +124,7 @@ export function VendorChatModal({ isOpen, onClose, chatUuid, vendorEmail }: Prop
         }
         .chat-sheet {
           width: 100%; max-width: 420px; height: min(600px, 85vh);
-          background: #14161a; border-radius: 16px; overflow: hidden;
+          background: var(--surface-2); border-radius: 16px; overflow: hidden;
           display: flex; flex-direction: column;
           box-shadow: 0 32px 80px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.08);
         }
@@ -138,7 +140,7 @@ export function VendorChatModal({ isOpen, onClose, chatUuid, vendorEmail }: Prop
         }
         .chat-body { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
         .chat-bubble { max-width: 80%; padding: 10px 13px; border-radius: 14px; font-size: 13.5px; line-height: 1.4; }
-        .chat-bubble.customer { align-self: flex-end; background: #fff; color: #111; border-bottom-right-radius: 4px; }
+        .chat-bubble.customer { align-self: flex-end; background: #fff; color: var(--surface-1); border-bottom-right-radius: 4px; }
         .chat-bubble.vendor { align-self: flex-start; background: rgba(255,255,255,0.1); color: #fff; border-bottom-left-radius: 4px; }
         .chat-bubble.system {
           align-self: center; background: transparent; color: rgba(255,255,255,0.5);
@@ -151,30 +153,30 @@ export function VendorChatModal({ isOpen, onClose, chatUuid, vendorEmail }: Prop
         }
         .chat-input:focus { outline: none; border-color: rgba(255,255,255,0.4); }
         .chat-send {
-          background: #fff; color: #111; border: none; border-radius: 10px;
+          background: #fff; color: var(--surface-1); border: none; border-radius: 10px;
           padding: 0 16px; font-weight: 700; cursor: pointer; font-size: 13px;
         }
         .chat-send:disabled { opacity: 0.5; cursor: not-allowed; }
-        .chat-error { color: #ff8080; font-size: 12px; padding: 0 16px 8px; }
+        .chat-error { color: var(--danger); font-size: 12px; padding: 0 16px 8px; }
         .chat-live-banner {
           margin: 12px 16px 0; padding: 10px 12px; border-radius: 10px;
           background: rgba(34, 197, 94, 0.12); border: 1px solid rgba(34, 197, 94, 0.35);
           display: flex; align-items: center; justify-content: space-between; gap: 10px;
         }
-        .chat-live-banner span { color: #4ade80; font-size: 12.5px; font-weight: 600; }
+        .chat-live-banner span { color: var(--ok); font-size: 12.5px; font-weight: 600; }
         .chat-live-join {
-          background: #4ade80; color: #06210f; border: none; border-radius: 8px;
+          background: var(--ok); color: var(--bg); border: none; border-radius: 8px;
           padding: 6px 12px; font-weight: 700; cursor: pointer; font-size: 12px;
         }
         .chat-live-bar {
           padding: 10px 16px; background: rgba(239, 68, 68, 0.12);
           display: flex; align-items: center; justify-content: space-between;
-          font-size: 12px; color: #f87171; font-weight: 700;
+          font-size: 12px; color: var(--danger); font-weight: 700;
         }
-        .chat-bubble.mine { align-self: flex-end; background: #fff; color: #111; border-bottom-right-radius: 4px; }
+        .chat-bubble.mine { align-self: flex-end; background: #fff; color: var(--surface-1); border-bottom-right-radius: 4px; }
         .chat-bubble.theirs { align-self: flex-start; background: rgba(255,255,255,0.1); color: #fff; border-bottom-left-radius: 4px; }
         .chat-live-end {
-          background: transparent; color: #f87171; border: 1px solid rgba(248,113,113,0.4);
+          background: transparent; color: var(--danger); border: 1px solid rgba(248,113,113,0.4);
           border-radius: 8px; padding: 8px; font-size: 12px; cursor: pointer; margin: 0 14px 12px;
         }
         .chat-ended-banner {
@@ -195,7 +197,7 @@ export function VendorChatModal({ isOpen, onClose, chatUuid, vendorEmail }: Prop
       `}</style>
 
       <div className="chat-overlay" onClick={onClose}>
-        <div className="chat-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="chat-sheet" ref={dialogRef} role="dialog" aria-modal="true" aria-label="Chat con el organizador" onClick={(e) => e.stopPropagation()}>
           <div className="chat-header">
             <div>
               <h3>Chat con el organizador</h3>

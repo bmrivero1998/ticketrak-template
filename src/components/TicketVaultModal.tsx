@@ -1,4 +1,5 @@
 import { useCart } from '@/context/CartContext'
+import { useDialog } from '@/hooks/useDialog'
 import { useNavigate } from 'react-router-dom'
 
 interface Props {
@@ -9,6 +10,7 @@ interface Props {
 import { formatMoney as formatCurrency } from '@/lib/format'
 
 export function TicketVaultModal({ isOpen, onClose }: Props) {
+  const dialogRef = useDialog(isOpen, onClose)
   const { cartMap, setActiveEvent, removeEventCart } = useCart()
   const navigate = useNavigate()
 
@@ -28,18 +30,18 @@ export function TicketVaultModal({ isOpen, onClose }: Props) {
 
   return (
     <div className="vault-overlay">
-      <div className="vault-modal">
+      <div className="vault-modal" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="cart-title">
 
         {/* HEADER */}
         <div className="d-flex justify-content-between align-items-center mb-4">
-          <h3 className="fw-bold text-white mb-0">🎟️ Tus pedidos</h3>
-          <button className="btn-close btn-close-white" onClick={onClose} />
+          <h3 id="cart-title" className="fw-bold text-white mb-0">Tu carrito</h3>
+          <button className="btn-close btn-close-white" onClick={onClose} aria-label="Cerrar carrito" />
         </div>
 
         {/* EMPTY */}
         {events.length === 0 && (
           <div className="text-center py-5 text-white-50">
-            No has agregado boletos aún
+            Tu carrito está vacío.
           </div>
         )}
 
@@ -122,7 +124,7 @@ export function TicketVaultModal({ isOpen, onClose }: Props) {
                     className="btn btn-primary w-100 rounded-pill fw-bold"
                     onClick={() => handleCheckout(eventId)}
                   >
-                    Pagar este evento →
+                    Ir a pagar
                   </button>
 
                 </div>
@@ -151,7 +153,7 @@ export function TicketVaultModal({ isOpen, onClose }: Props) {
           max-width: 600px;
           max-height: 90vh;
           overflow-y: auto;
-          background: #0f0f0f;
+          background: var(--surface-1);
           border-radius: 20px;
           padding: 1.5rem;
           border: 1px solid rgba(255,255,255,0.1);

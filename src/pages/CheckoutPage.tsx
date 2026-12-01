@@ -259,18 +259,13 @@ export default function CheckoutPage() {
     try {
       const rows = await getHandshake(email.trim(), projectId)
       if (rows?.length && reservationMatchesCart(rows, items, eventId)) {
+        // El nombre ya no viaja en el handshake; el servidor usa el de la reserva.
         const res = rows.find((r) => r.event_id === eventId)!
-        setCustomerName(res.customer_name || '')
-        setPhone(res.contact_phone || '')
         setReservationId(res.id)
         setExpiresAt(res.expires_at)
         setBusy(false)
-        await preparePayment(res.id, coupon?.applied ? coupon.code : null, res.customer_name || '')
+        await preparePayment(res.id, coupon?.applied ? coupon.code : null)
         return
-      }
-      if (rows?.[0]) {
-        setCustomerName((n) => n || rows[0].customer_name || '')
-        setPhone((p) => p || rows[0].contact_phone || '')
       }
     } catch {
       // El handshake solo sirve para retomar un apartado; si falla, seguimos normal.

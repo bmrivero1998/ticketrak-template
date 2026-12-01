@@ -18,10 +18,10 @@ export function reservationMatchesCart(
   eventId: string,
   now: number = Date.now(),
 ): boolean {
-  const live = rows.filter((r) => r.event_id === eventId && !r.processed && parseServerDate(r.expires_at) > now)
-  if (!live.length) return false
-  const token = live[0].session_token
-  const session = live.filter((r) => r.session_token === token)
+  // El backend ya devuelve solo la sesión más reciente del correo (y sin
+  // session_token, por privacidad), así que todas las filas son del mismo apartado.
+  const session = rows.filter((r) => r.event_id === eventId && !r.processed && parseServerDate(r.expires_at) > now)
+  if (!session.length) return false
   const key = (pairs: [string, number][]) =>
     pairs
       .map(([t, q]) => `${t}:${q}`)

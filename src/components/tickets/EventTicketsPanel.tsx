@@ -1,8 +1,10 @@
 import { formatDateShort } from '@/config'
+import { useDialog } from '@/hooks/useDialog'
 import { formatMoney } from '@/lib/format'
 import { isTicketUsable } from '@/types'
 
 export function EventTicketsPanel({ event, onClose, onSelectTicket }: any) {
+  const dialogRef = useDialog(Boolean(event), onClose)
   if (!event) return null
 
   // Antes todo lo que no fuera USED/EXPIRED caía en "Activos" con su QR,
@@ -45,7 +47,7 @@ const transformTierCost = (cost: number): string => (cost === 0 ? 'Gratis' : for
 
   return (
     <div className="panel-backdrop">
-      <div className="panel">
+      <div className="panel" ref={dialogRef} role="dialog" aria-modal="true" aria-label={event ? `Boletos de ${event.event_name}` : "Boletos"}>
 
         {/* HEADER */}
         <div className="d-flex justify-content-between align-items-start mb-3">
@@ -88,7 +90,7 @@ const transformTierCost = (cost: number): string => (cost === 0 ? 'Gratis' : for
           width: 420px;
           max-width: 100%;
           height: 100%;
-          background: #0f0f0f;
+          background: var(--surface-1);
           padding: 20px;
           overflow-y: auto;
           animation: slideIn 0.25s ease;

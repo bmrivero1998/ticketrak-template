@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useDialog } from '@/hooks/useDialog'
 import { requestTicketRefund } from '@/services/api'
 import { Spinner } from '../ui/Spinner'
 
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export function RefundRequestModal({ isOpen, onClose, ticketId, eventName, onSubmitted }: Props) {
+  const dialogRef = useDialog(isOpen, onClose)
   const [reason, setReason] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -45,7 +47,7 @@ export function RefundRequestModal({ isOpen, onClose, ticketId, eventName, onSub
           display: flex; align-items: center; justify-content: center; padding: 1rem;
         }
         .refund-sheet {
-          width: 100%; max-width: 400px; background: #14161a; border-radius: 16px;
+          width: 100%; max-width: 400px; background: var(--surface-2); border-radius: 16px;
           padding: 22px; box-shadow: 0 32px 80px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.08);
         }
         .refund-sheet h3 { margin: 0 0 4px; color: #fff; font-size: 17px; font-weight: 700; }
@@ -61,14 +63,14 @@ export function RefundRequestModal({ isOpen, onClose, ticketId, eventName, onSub
           color: #fff; font-size: 13.5px; resize: vertical; box-sizing: border-box;
         }
         .refund-textarea:focus { outline: none; border-color: rgba(255,255,255,0.4); }
-        .refund-error { color: #ff8080; font-size: 12px; margin-top: 8px; }
+        .refund-error { color: var(--danger); font-size: 12px; margin-top: 8px; }
         .refund-actions { display: flex; gap: 10px; margin-top: 16px; }
         .refund-cancel {
           flex: 1; background: rgba(255,255,255,0.06); border: 1.5px solid rgba(255,255,255,0.14);
           color: rgba(255,255,255,0.8); border-radius: 10px; padding: 12px; cursor: pointer; font-weight: 600;
         }
         .refund-submit {
-          flex: 1; background: #fff; color: #111; border: none; border-radius: 10px;
+          flex: 1; background: #fff; color: var(--surface-1); border: none; border-radius: 10px;
           padding: 12px; cursor: pointer; font-weight: 700;
           display: flex; align-items: center; justify-content: center;
         }
@@ -76,7 +78,7 @@ export function RefundRequestModal({ isOpen, onClose, ticketId, eventName, onSub
       `}</style>
 
       <div className="refund-overlay" onClick={onClose}>
-        <div className="refund-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="refund-sheet" ref={dialogRef} role="dialog" aria-modal="true" aria-label="Solicitar reembolso" onClick={(e) => e.stopPropagation()}>
           <h3>Solicitar reembolso</h3>
           <p className="sub">{eventName}</p>
 

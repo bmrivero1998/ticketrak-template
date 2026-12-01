@@ -88,14 +88,16 @@ export interface ReserveResponse
     project_id: string
     event_id: string
     tier_id: string
-    customer_email:string
+    customer_email?: string
     quantity: number
-    session_token: string
+    /** El handshake público no lo devuelve. */
+    session_token?: string
     expires_at:string
     processed: number,
     created_at: string,
-    contact_phone: string
-    customer_name: string
+    /** El handshake público no los devuelve. */
+    contact_phone?: string
+    customer_name?: string
 }
 
 

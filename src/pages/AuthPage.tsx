@@ -61,7 +61,6 @@ export default function AuthPage() {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap');
 
         .auth-wrapper {
           min-height: 100vh;
@@ -69,7 +68,7 @@ export default function AuthPage() {
           align-items: center;
           justify-content: center;
           padding: 1.5rem;
-          font-family: 'Barlow', sans-serif;
+          font-family: var(--font);
         }
 
         .auth-card {
@@ -100,7 +99,7 @@ export default function AuthPage() {
           margin-bottom: 12px;
         }
         .auth-title {
-          font-family: 'Barlow Condensed', sans-serif;
+          font-family: var(--font); font-stretch: var(--wdth-display);
           font-size: 26px;
           font-weight: 800;
           color: #fff;
@@ -140,7 +139,7 @@ export default function AuthPage() {
 
         /* Label */
         .auth-label {
-          font-family: 'Barlow Condensed', sans-serif;
+          font-family: var(--font); font-stretch: var(--wdth-display);
           font-size: 11px;
           font-weight: 700;
           letter-spacing: 0.12em;
@@ -157,7 +156,7 @@ export default function AuthPage() {
           border: 1.5px solid rgba(255,255,255,0.1) !important;
           border-radius: 12px !important;
           color: #fff !important;
-          font-family: 'Barlow', sans-serif !important;
+          font-family: var(--font) !important;
           font-size: 15px !important;
           padding: 13px 16px !important;
           transition: border-color 0.2s, background 0.2s !important;
@@ -172,7 +171,7 @@ export default function AuthPage() {
 
         /* Code input — grande y centrado */
         .auth-input-code {
-          font-family: 'Barlow Condensed', sans-serif !important;
+          font-family: var(--font) !important; font-stretch: var(--wdth-display);
           font-size: 32px !important;
           font-weight: 700 !important;
           letter-spacing: 0.25em !important;
@@ -211,13 +210,11 @@ export default function AuthPage() {
         /* Submit button */
         .auth-btn {
           width: 100%;
-          font-family: 'Barlow Condensed', sans-serif;
-          font-size: 15px;
+          font-family: var(--font);
+          font-size: var(--fs-md);
           font-weight: 700;
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
-          background: #fff;
-          color: #111;
+          background: var(--accent);
+          color: var(--on-accent);
           border: none;
           border-radius: 12px;
           padding: 14px;
@@ -229,7 +226,7 @@ export default function AuthPage() {
           gap: 8px;
           margin-top: 20px;
         }
-        .auth-btn:hover:not(:disabled) { background: #f0f0f0; }
+        .auth-btn:hover:not(:disabled) { background: color-mix(in oklab, var(--accent), white 10%); }
         .auth-btn:active:not(:disabled) { transform: scale(0.98); }
         .auth-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -245,7 +242,7 @@ export default function AuthPage() {
           cursor: pointer;
           padding: 0;
           transition: color 0.15s;
-          font-family: 'Barlow', sans-serif;
+          font-family: var(--font);
         }
         .auth-back:hover { color: rgba(255,255,255,0.7); }
 
