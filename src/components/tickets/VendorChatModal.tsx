@@ -107,8 +107,13 @@ export function VendorChatModal({ isOpen, onClose, chatUuid, vendorEmail }: Prop
 
     try {
       await sendChatMessage(chatUuid, message)
+      // El servidor reabre la conversación si estaba resuelta o cerrada.
+      setChat((prev) => (prev ? { ...prev, status: 'OPEN' } : prev))
     } catch (err: any) {
-      setError(err.message || 'No se pudo enviar el mensaje.')
+      // No dejarlo como enviado: se quita y regresa al cuadro de texto.
+      setChat((prev) => (prev ? { ...prev, history_chat: prev.history_chat.filter((m) => m !== optimistic) } : prev))
+      setDraft(message)
+      setError(err?.message ? `No se envió tu mensaje: ${err.message}` : 'No se envió tu mensaje. Inténtalo de nuevo.')
     } finally {
       setIsSending(false)
     }
@@ -279,7 +284,13 @@ export function VendorChatModal({ isOpen, onClose, chatUuid, vendorEmail }: Prop
                 <div ref={bottomRef} />
               </div>
 
-              {error && <div className="chat-error">{error}</div>}
+              {error && <div className="chat-error" role="alert">{error}</div>}
+
+              {!isLoading && chat && chat.status !== 'OPEN' && (
+                <div className="chat-ended-banner">
+                  Esta conversación está {chat.status === 'RESOLVED' ? 'resuelta' : 'cerrada'}. Si necesitas algo más, escribe y se vuelve a abrir.
+                </div>
+              )}
 
               <div className="chat-footer">
                 <textarea
