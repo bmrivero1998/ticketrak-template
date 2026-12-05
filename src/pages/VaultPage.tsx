@@ -36,6 +36,14 @@ export default function VaultPage() {
   }
 
   useEffect(() => {
+    // Sin sesión no hay boletos que cargar: directo a iniciar sesión. Antes
+    // salía «No se proporcionó un token de acceso (Fan)» con un botón de reintentar.
+    let hasToken = false
+    try { hasToken = !!localStorage.getItem('MT_FAN_TOKEN') } catch { /* almacenamiento bloqueado */ }
+    if (!hasToken) {
+      navigate('/auth', { replace: true })
+      return
+    }
     loadTickets()
   }, [])
 
