@@ -10,6 +10,7 @@ import { Spinner } from '@/components/ui/Spinner'
 import { useCart, unitPriceOf } from '@/context/CartContext'
 import { CONFIG } from '@/config'
 import { formatMoney } from '@/lib/format'
+import { mxStateFromPostalCode, lookupColonias } from '@/lib/postalCode'
 import {
   createReservation,
   createCheckoutSession,
@@ -144,6 +145,8 @@ export default function CheckoutPage() {
   const [billing, setBilling] = useState(EMPTY_BILLING)
   const [colonias, setColonias] = useState<string[]>([])
   const [loadingCP, setLoadingCP] = useState(false)
+  const cpRequestRef = useRef(0)
+  const autoStateRef = useRef('')
 
   const [reservationId, setReservationId] = useState<string | null>(null)
   const [expiresAt, setExpiresAt] = useState<string | null>(null)
@@ -393,25 +396,33 @@ export default function CheckoutPage() {
   }
 
   // ── Factura: código postal ──
+  // El estado sale del CP sin internet; las colonias son sugerencias del
+  // servicio externo y la colonia siempre se puede escribir a mano.
   const handlePostalCodeChange = async (cp: string) => {
+    const requestId = ++cpRequestRef.current
     setBilling((prev) => ({ ...prev, postal_code: cp }))
-    if (cp.length !== 5) return
-    setLoadingCP(true)
-    try {
-      const res = await fetch(`https://api.zippopotam.us/mx/${cp}`)
-      const data = await res.json()
-      const places: any[] = data.places || []
-      const list = places.map((p) => p['place name'])
-      setColonias(list)
-      setBilling((prev) => ({
-        ...prev,
-        state: places[0]?.state || prev.state,
-        neighborhood: list.length === 1 ? list[0] : prev.neighborhood,
-      }))
-    } catch {
+    if (cp.length !== 5) {
       setColonias([])
-    } finally {
       setLoadingCP(false)
+      return
+    }
+    const state = mxStateFromPostalCode(cp)
+    if (state) {
+      setBilling((prev) => {
+        // Solo se reemplaza un estado vacío o uno que pusimos nosotros.
+        if (prev.state && prev.state !== autoStateRef.current) return prev
+        autoStateRef.current = state
+        return { ...prev, state }
+      })
+    }
+    setLoadingCP(true)
+    const list = await lookupColonias(cp)
+    // Si ya escribió otro CP, esta respuesta llegó tarde y se ignora.
+    if (requestId !== cpRequestRef.current) return
+    setLoadingCP(false)
+    setColonias(list)
+    if (list.length === 1) {
+      setBilling((prev) => (prev.neighborhood ? prev : { ...prev, neighborhood: list[0] }))
     }
   }
 
@@ -614,15 +625,17 @@ export default function CheckoutPage() {
                         </div>
                         <div className="tk-field">
                           <label htmlFor="colonia" className="tk-label">Colonia <span className="tk-optional">(opcional)</span></label>
-                          {colonias.length > 1 ? (
-                            <select id="colonia" className="tk-input" value={billing.neighborhood}
-                              onChange={(e) => setBilling({ ...billing, neighborhood: e.target.value })}>
-                              <option value="">Elige tu colonia</option>
-                              {colonias.map((c) => <option key={c}>{c}</option>)}
-                            </select>
-                          ) : (
-                            <input id="colonia" className="tk-input" value={billing.neighborhood}
-                              onChange={(e) => setBilling({ ...billing, neighborhood: e.target.value })} />
+                          {/* Lista de sugerencias, no un select: si su colonia no
+                              aparece, la escribe tal cual. */}
+                          <input id="colonia" className="tk-input" value={billing.neighborhood}
+                            list={colonias.length > 1 ? 'colonias-sugeridas' : undefined}
+                            placeholder={colonias.length > 1 ? 'Escribe o elige tu colonia' : 'Ej. Roma Norte'}
+                            autoComplete="address-level3"
+                            onChange={(e) => setBilling({ ...billing, neighborhood: e.target.value })} />
+                          {colonias.length > 1 && (
+                            <datalist id="colonias-sugeridas">
+                              {colonias.map((c) => <option key={c} value={c} />)}
+                            </datalist>
                           )}
                         </div>
                       </div>
