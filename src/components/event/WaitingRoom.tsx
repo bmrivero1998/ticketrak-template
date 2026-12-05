@@ -129,7 +129,7 @@ export function WaitingRoom({ eventId, children }: { eventId: string; children: 
   return (
     <div className="tk-queue" role="region" aria-labelledby="queue-title">
       <h3 id="queue-title" className="tk-queue__title">Estás en la fila</h3>
-      {phase.kind === 'joining' && <p className="tk-queue__lead">Apartando tu lugar…</p>}
+      {phase.kind === 'joining' && <p className="tk-queue__lead" role="status">Apartando tu lugar en la fila…</p>}
       {phase.kind === 'waiting' && (
         <>
           <p className="tk-queue__ahead" aria-live="polite">
@@ -146,20 +146,21 @@ export function WaitingRoom({ eventId, children }: { eventId: string; children: 
           <div className="tk-alert tk-alert--danger" role="alert">{phase.message}</div>
           <button
             type="button"
-            className="tk-btn tk-btn--ghost"
+            className="tk-btn tk-btn--ghost tk-queue__retry"
             onClick={() => {
               setPhase({ kind: 'joining' })
               setRetry((n) => n + 1)
             }}
           >
-            Reintentar
+            Intentar de nuevo
           </button>
         </>
       ) : (
-        <p className="tk-help">
-          Hay mucha demanda para este evento. Te guardamos el lugar aunque recargues la página. Cuando te toque,
-          tendrás 20 minutos para elegir tus boletos.
-        </p>
+        <ul className="tk-next tk-queue__steps">
+          <li>Hay mucha gente comprando al mismo tiempo, por eso te formamos en una fila. No necesitas hacer nada.</li>
+          <li>Deja esta página abierta. Si la recargas o se cierra, no pierdes tu lugar.</li>
+          <li>Cuando te toque, aquí mismo aparecerán los boletos y tendrás 20 minutos para elegirlos.</li>
+        </ul>
       )}
     </div>
   )

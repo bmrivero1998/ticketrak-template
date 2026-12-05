@@ -55,7 +55,7 @@ export default function HomePage() {
         setHasMore(data.length === PAGE_SIZE)
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'No pudimos cargar la cartelera.')
+        if (!cancelled) setError('No pudimos cargar los eventos. Revisa tu conexión e intenta de nuevo.')
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -107,26 +107,28 @@ export default function HomePage() {
       <header className="tk-home__head">
         <h1 className="tk-home__title">{CONFIG.BRAND_TAGLINE}</h1>
         <form className="tk-home__filters" role="search" onSubmit={(e) => e.preventDefault()}>
-          <label htmlFor="search" className="tk-visually-hidden">Buscar eventos</label>
-          <input
-            id="search"
-            type="search"
-            className="tk-input"
-            placeholder="Artista, evento o lugar"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            autoComplete="off"
-          />
+          <div className="tk-home__field">
+            <label htmlFor="search" className="tk-label">Buscar eventos</label>
+            <input
+              id="search"
+              type="search"
+              className="tk-input"
+              placeholder="Ej. nombre del artista, evento o lugar"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              autoComplete="off"
+            />
+          </div>
           {cities.length > 1 && (
-            <>
-              <label htmlFor="city" className="tk-visually-hidden">Ciudad</label>
+            <div className="tk-home__field">
+              <label htmlFor="city" className="tk-label">Ciudad</label>
               <select id="city" className="tk-input" value={city} onChange={(e) => setCity(e.target.value)}>
                 <option value="">Todas las ciudades</option>
                 {cities.map((c) => (
                   <option key={c} value={c}>{c}</option>
                 ))}
               </select>
-            </>
+            </div>
           )}
         </form>
       </header>
@@ -141,7 +143,7 @@ export default function HomePage() {
         <div className="tk-home__empty">
           <p>{error}</p>
           <button type="button" className="tk-btn tk-btn--primary" onClick={() => setReloadKey((k) => k + 1)}>
-            Reintentar
+            Intentar de nuevo
           </button>
         </div>
       ) : visible.length === 0 ? (

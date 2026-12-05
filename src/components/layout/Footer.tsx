@@ -110,8 +110,10 @@ export function Footer() {
 
       <style>{`
         .hover-link {
-          transition: all 0.2s ease;
-          display: inline-block;
+          transition: color 0.2s ease;
+          display: inline-flex;
+          align-items: center;
+          min-height: 32px;
         }
         
         .hover-link:hover {

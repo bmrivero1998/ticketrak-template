@@ -1,22 +1,28 @@
-import { useCart } from '@/context/CartContext'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { useCart, unitPriceOf } from '@/context/CartContext'
 import { useDialog } from '@/hooks/useDialog'
-import { useNavigate } from 'react-router-dom'
+import { formatMoney, pluralTickets } from '@/lib/format'
 
 interface Props {
   isOpen: boolean
   onClose: () => void
 }
 
-import { formatMoney as formatCurrency } from '@/lib/format'
-
+/**
+ * Carrito (botón del header): un bloque por evento, porque cada evento se paga
+ * por separado. Antes sumaba los donativos con su propia fórmula; ahora usa
+ * unitPriceOf, igual que el checkout, para que el total no cambie al pagar.
+ */
 export function TicketVaultModal({ isOpen, onClose }: Props) {
   const dialogRef = useDialog(isOpen, onClose)
   const { cartMap, setActiveEvent, removeEventCart } = useCart()
   const navigate = useNavigate()
-
-  const events = Object.entries(cartMap)
+  const [confirming, setConfirming] = useState<string | null>(null)
 
   if (!isOpen) return null
+
+  const events = Object.entries(cartMap).filter(([, items]) => items.length > 0)
 
   const handleCheckout = (eventId: string) => {
     setActiveEvent(eventId)
@@ -26,157 +32,112 @@ export function TicketVaultModal({ isOpen, onClose }: Props) {
 
   // Antes fijaba este evento como "activo" para poder borrarlo, y el evento
   // que el comprador estaba viendo dejaba de ser el activo.
-  const handleRemoveEvent = (eventId: string) => removeEventCart(eventId)
+  const handleRemoveEvent = (eventId: string) => {
+    removeEventCart(eventId)
+    setConfirming(null)
+  }
 
   return (
-    <div className="vault-overlay">
-      <div className="vault-modal" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="cart-title">
-
-        {/* HEADER */}
-        <div className="d-flex justify-content-between align-items-center mb-4">
-          <h3 id="cart-title" className="fw-bold text-white mb-0">Tu carrito</h3>
-          <button className="btn-close btn-close-white" onClick={onClose} aria-label="Cerrar carrito" />
-        </div>
-
-        {/* EMPTY */}
-        {events.length === 0 && (
-          <div className="text-center py-5 text-white-50">
-            Tu carrito está vacío.
+    <div className="tk-overlay" onClick={onClose}>
+      <div
+        className="tk-dialog tk-dialog--wide"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cart-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="tk-dialog__head">
+          <div>
+            <h2 id="cart-title" className="tk-dialog__title">Tu carrito</h2>
+            {events.length > 1 && (
+              <p className="tk-dialog__sub">Cada evento se paga por separado.</p>
+            )}
           </div>
-        )}
-
-        {/* EVENTS */}
-        <div className="d-flex flex-column gap-4">
-          {events.map(([eventId, items]) => {
-            const total = items.reduce((sum, i) => {
-              const price =
-                i.tier.type === 'DONATION'
-                  ? i.donationAmount || i.tier.min_donation_amount
-                  : i.tier.price_amount
-
-              return sum + price * i.quantity
-            }, 0)
-
-            const currency = items[0]?.currency || 'MXN'
-            const name = items[0]?.event_name || 'Evento'
-            const poster = items[0]?.event_poster
-
-            return (
-              <div key={eventId} className="event-card">
-
-                {/* IMAGE */}
-                {poster && (
-                  <img
-                    src={poster}
-                    className="event-image"
-                    alt={name}
-                  />
-                )}
-
-                <div className="p-3">
-
-                  {/* TITLE + DELETE */}
-                  <div className="d-flex justify-content-between align-items-start mb-3">
-                    <h5 className="fw-bold text-white mb-0">
-                      {name}
-                    </h5>
-
-                    <button
-                      className="btn btn-sm btn-outline-danger rounded-pill px-3"
-                      onClick={() => handleRemoveEvent(eventId)}
-                    >
-                      Eliminar
-                    </button>
-                  </div>
-
-                  {/* ITEMS */}
-                  <div className="d-flex flex-column gap-2 mb-3">
-                    {items.map((item) => (
-                      <div
-                        key={item.tier.id}
-                        className="d-flex justify-content-between text-white-50 small"
-                      >
-                        <span>
-                          {item.tier.name} x{item.quantity}
-                        </span>
-                        <span>
-                          {formatCurrency(
-                            (item.tier.type === 'DONATION'
-                              ? item.donationAmount || item.tier.min_donation_amount
-                              : item.tier.price_amount) * item.quantity,
-                            item.currency
-                          )}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* TOTAL */}
-                  <div className="d-flex justify-content-between align-items-center mb-3">
-                    <span className="text-white fw-bold">Total</span>
-                    <span className="text-primary fw-bold">
-                      {formatCurrency(total, currency)}
-                    </span>
-                  </div>
-
-                  {/* CTA */}
-                  <button
-                    className="btn btn-primary w-100 rounded-pill fw-bold"
-                    onClick={() => handleCheckout(eventId)}
-                  >
-                    Ir a pagar
-                  </button>
-
-                </div>
-              </div>
-            )
-          })}
+          <button type="button" className="tk-close" onClick={onClose} aria-label="Cerrar carrito">
+            ×
+          </button>
         </div>
+
+        {events.length === 0 ? (
+          <div className="tk-empty" style={{ padding: 'var(--sp-5) 0' }}>
+            <h3>Tu carrito está vacío</h3>
+            <p>Elige un evento y escoge cuántos boletos quieres. Aquí los verás antes de pagar.</p>
+            <div className="tk-empty__actions">
+              <Link to="/" className="tk-btn tk-btn--primary" onClick={onClose}>
+                Ver eventos
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <ul className="tk-cart">
+            {events.map(([eventId, items]) => {
+              const total = items.reduce((sum, i) => sum + unitPriceOf(i) * i.quantity, 0)
+              const count = items.reduce((sum, i) => sum + i.quantity, 0)
+              const currency = items[0]?.currency
+              const name = items[0]?.event_name || 'Evento'
+              const poster = items[0]?.event_poster
+
+              return (
+                <li key={eventId} className="tk-cart__event">
+                  <div className="tk-cart__top">
+                    {poster && <img src={poster} className="tk-cart__poster" alt="" width={56} height={70} />}
+                    <div className="tk-cart__info">
+                      <h3 className="tk-cart__name">{name}</h3>
+                      <p className="tk-help">{pluralTickets(count)}</p>
+                    </div>
+                  </div>
+
+                  <ul className="tk-cart__lines">
+                    {items.map((item) => {
+                      const unit = unitPriceOf(item)
+                      return (
+                        <li key={item.tier.id}>
+                          <span>
+                            {item.quantity} × {item.tier.name}
+                          </span>
+                          <span className="tk-num">{unit === 0 ? 'Gratis' : formatMoney(unit * item.quantity, item.currency)}</span>
+                        </li>
+                      )
+                    })}
+                  </ul>
+
+                  <div className="tk-cart__total">
+                    <span>
+                      Total
+                      {total > 0 && <small> · ya incluye cargos</small>}
+                    </span>
+                    <strong className="tk-num">{total === 0 ? 'Gratis' : formatMoney(total, currency)}</strong>
+                  </div>
+
+                  {confirming === eventId ? (
+                    <div className="tk-cart__confirm" role="alert">
+                      <p>¿Quitar estos boletos del carrito? Tendrás que elegirlos de nuevo.</p>
+                      <div className="tk-dialog__actions">
+                        <button type="button" className="tk-btn tk-btn--ghost tk-btn--sm" onClick={() => setConfirming(null)}>
+                          No, dejarlos
+                        </button>
+                        <button type="button" className="tk-btn tk-btn--danger tk-btn--sm" onClick={() => handleRemoveEvent(eventId)}>
+                          Sí, quitar
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="tk-dialog__actions">
+                      <button type="button" className="tk-btn tk-btn--primary" onClick={() => handleCheckout(eventId)}>
+                        Pagar estos boletos
+                      </button>
+                      <button type="button" className="tk-btn tk-btn--ghost tk-btn--sm tk-cart__remove" onClick={() => setConfirming(eventId)}>
+                        Quitar del carrito
+                      </button>
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
       </div>
-
-      {/* STYLES */}
-      <style>{`
-        .vault-overlay {
-          position: fixed;
-          inset: 0;
-          background: rgba(0,0,0,0.8);
-          backdrop-filter: blur(10px);
-          z-index: 2000;
-          display: flex;
-          justify-content: center;
-          align-items: center;
-          padding: 1rem;
-        }
-
-        .vault-modal {
-          width: 100%;
-          max-width: 600px;
-          max-height: 90vh;
-          overflow-y: auto;
-          background: var(--surface-1);
-          border-radius: 20px;
-          padding: 1.5rem;
-          border: 1px solid rgba(255,255,255,0.1);
-        }
-
-        .event-card {
-          border-radius: 16px;
-          overflow: hidden;
-          background: rgba(255,255,255,0.03);
-          border: 1px solid rgba(255,255,255,0.1);
-          transition: transform 0.2s ease;
-        }
-
-        .event-card:hover {
-          transform: translateY(-2px);
-        }
-
-        .event-image {
-          width: 100%;
-          height: 140px;
-          object-fit: cover;
-        }
-      `}</style>
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useDialog } from '@/hooks/useDialog'
 import { requestTicketRefund } from '@/services/api'
 import { Spinner } from '../ui/Spinner'
@@ -11,17 +11,27 @@ interface Props {
   onSubmitted: (chatUuid: string, vendorEmail: string | null) => void
 }
 
+/**
+ * Solicitud de reembolso del comprador. Ticketrak no devuelve el dinero: la
+ * solicitud se registra y abre una conversación con el organizador, que la
+ * aprueba y hace la devolución con su propio medio de cobro.
+ */
 export function RefundRequestModal({ isOpen, onClose, ticketId, eventName, onSubmitted }: Props) {
-  const dialogRef = useDialog(isOpen, onClose)
+  const dialogRef = useDialog<HTMLFormElement>(isOpen, onClose)
   const [reason, setReason] = useState('')
+  const [touched, setTouched] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   if (!isOpen) return null
 
-  const handleSubmit = async () => {
+  const reasonMissing = touched && !reason.trim()
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    setTouched(true)
     if (!reason.trim()) {
-      setError('Cuéntanos el motivo de tu solicitud.')
+      document.getElementById('refund-reason')?.focus()
       return
     }
 
@@ -30,82 +40,100 @@ export function RefundRequestModal({ isOpen, onClose, ticketId, eventName, onSub
 
     try {
       const { chat_uuid, vendor_email } = await requestTicketRefund(ticketId, reason.trim())
+      setReason('')
+      setTouched(false)
       onSubmitted(chat_uuid, vendor_email)
     } catch (err: any) {
-      setError(err.message || 'No se pudo registrar la solicitud.')
+      setError(
+        err?.message
+          ? `${err.message} Intenta de nuevo en un momento.`
+          : 'No pudimos enviar tu solicitud. Revisa tu conexión e intenta de nuevo.',
+      )
     } finally {
       setIsSubmitting(false)
     }
   }
 
   return (
-    <>
-      <style>{`
-        .refund-overlay {
-          position: fixed; inset: 0; background: rgba(0,0,0,0.85);
-          backdrop-filter: blur(8px); z-index: 10000;
-          display: flex; align-items: center; justify-content: center; padding: 1rem;
-        }
-        .refund-sheet {
-          width: 100%; max-width: 400px; background: var(--surface-2); border-radius: 16px;
-          padding: 22px; box-shadow: 0 32px 80px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.08);
-        }
-        .refund-sheet h3 { margin: 0 0 4px; color: #fff; font-size: 17px; font-weight: 700; }
-        .refund-sheet p.sub { margin: 0 0 16px; color: rgba(255,255,255,0.55); font-size: 13px; }
-        .refund-notice {
-          background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
-          border-radius: 10px; padding: 10px 12px; font-size: 12px; color: rgba(255,255,255,0.7);
-          margin-bottom: 14px; line-height: 1.4;
-        }
-        .refund-textarea {
-          width: 100%; min-height: 90px; background: rgba(255,255,255,0.06);
-          border: 1.5px solid rgba(255,255,255,0.14); border-radius: 10px; padding: 10px 12px;
-          color: #fff; font-size: 13.5px; resize: vertical; box-sizing: border-box;
-        }
-        .refund-textarea:focus { outline: none; border-color: rgba(255,255,255,0.4); }
-        .refund-error { color: var(--danger); font-size: 12px; margin-top: 8px; }
-        .refund-actions { display: flex; gap: 10px; margin-top: 16px; }
-        .refund-cancel {
-          flex: 1; background: rgba(255,255,255,0.06); border: 1.5px solid rgba(255,255,255,0.14);
-          color: rgba(255,255,255,0.8); border-radius: 10px; padding: 12px; cursor: pointer; font-weight: 600;
-        }
-        .refund-submit {
-          flex: 1; background: #fff; color: var(--surface-1); border: none; border-radius: 10px;
-          padding: 12px; cursor: pointer; font-weight: 700;
-          display: flex; align-items: center; justify-content: center;
-        }
-        .refund-submit:disabled { opacity: 0.5; cursor: not-allowed; }
-      `}</style>
-
-      <div className="refund-overlay" onClick={onClose}>
-        <div className="refund-sheet" ref={dialogRef} role="dialog" aria-modal="true" aria-label="Solicitar reembolso" onClick={(e) => e.stopPropagation()}>
-          <h3>Solicitar reembolso</h3>
-          <p className="sub">{eventName}</p>
-
-          <div className="refund-notice">
-            Ticketrak no procesa el pago de reembolsos: al enviar tu solicitud se abre un chat
-            directo con el organizador, quien es responsable de aprobarla y ejecutarla.
+    <div className="tk-overlay tk-overlay--top" onClick={onClose}>
+      <form
+        className="tk-dialog"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="refund-title"
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={handleSubmit}
+        noValidate
+      >
+        <div className="tk-dialog__head">
+          <div>
+            <h2 id="refund-title" className="tk-dialog__title">Pedir reembolso</h2>
+            <p className="tk-dialog__sub">{eventName}</p>
           </div>
+          <button type="button" className="tk-close" onClick={onClose} aria-label="Cerrar">
+            ×
+          </button>
+        </div>
 
+        <section aria-labelledby="refund-how">
+          <h3 id="refund-how" className="tk-label" style={{ margin: '0 0 var(--sp-3)' }}>
+            ¿Qué pasa cuando lo pides?
+          </h3>
+          <ol className="tk-next">
+            <li>Le mandamos tu motivo al organizador del evento. Él decide si aprueba el reembolso.</li>
+            <li>
+              Se abre una conversación con él. La encuentras en <strong>Mis boletos</strong>, en{' '}
+              <strong>Mensajes con organizadores</strong>.
+            </li>
+            <li>
+              Si lo aprueba, el organizador te devuelve el dinero. El tiempo en que se refleja depende de él y de tu
+              banco.
+            </li>
+          </ol>
+        </section>
+
+        <div className="tk-field">
+          <label htmlFor="refund-reason" className="tk-label">¿Por qué pides el reembolso?</label>
           <textarea
-            className="refund-textarea"
-            placeholder="Cuéntanos por qué solicitas el reembolso..."
+            id="refund-reason"
+            className="tk-input"
+            placeholder="Ej. Ya no puedo ir porque cambiaron la fecha y ese día trabajo."
             value={reason}
             onChange={(e) => setReason(e.target.value)}
+            onBlur={() => setTouched(true)}
+            aria-invalid={reasonMissing}
+            aria-describedby="refund-reason-help"
+            required
           />
-
-          {error && <div className="refund-error">{error}</div>}
-
-          <div className="refund-actions">
-            <button className="refund-cancel" onClick={onClose} disabled={isSubmitting}>
-              Cancelar
-            </button>
-            <button className="refund-submit" onClick={handleSubmit} disabled={isSubmitting}>
-              {isSubmitting ? <Spinner size={16} /> : 'Enviar solicitud'}
-            </button>
-          </div>
+          {reasonMissing ? (
+            <p id="refund-reason-help" className="tk-error-text">Cuéntale al organizador el motivo para poder enviarla.</p>
+          ) : (
+            <p id="refund-reason-help" className="tk-help">Con una o dos frases basta.</p>
+          )}
         </div>
-      </div>
-    </>
+
+        {error && (
+          <div className="tk-alert tk-alert--danger" role="alert">
+            {error}
+          </div>
+        )}
+
+        <div className="tk-dialog__actions">
+          <button type="button" className="tk-btn tk-btn--ghost" onClick={onClose} disabled={isSubmitting}>
+            Cancelar
+          </button>
+          <button type="submit" className="tk-btn tk-btn--primary" disabled={isSubmitting}>
+            {isSubmitting ? (
+              <>
+                <Spinner size={16} /> Enviando…
+              </>
+            ) : (
+              'Enviar solicitud'
+            )}
+          </button>
+        </div>
+      </form>
+    </div>
   )
 }

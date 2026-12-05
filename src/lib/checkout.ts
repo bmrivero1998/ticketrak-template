@@ -32,3 +32,15 @@ export function reservationMatchesCart(
   )
 }
 
+
+/**
+ * Frase del temporizador de apartado ("Tienes 13 minutos para pagar").
+ * Redondea hacia arriba: con 12:30 restantes se lee "13 minutos", igual que
+ * cualquier persona leería el reloj.
+ */
+export function holdSentence(secondsLeft: number): string {
+  if (secondsLeft <= 0) return 'Se acabó el tiempo para pagar.'
+  if (secondsLeft < 60) return 'Te queda menos de 1 minuto para pagar.'
+  const minutes = Math.ceil(secondsLeft / 60)
+  return `Tienes ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'} para pagar.`
+}

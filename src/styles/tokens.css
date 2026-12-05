@@ -89,6 +89,20 @@
   --z-modal: 1000;
   --z-toast: 1100;
 
+  /* Boleto impreso / QR: siempre "papel" claro, sin importar la marca,
+     para que el escáner lea el QR. Tintas con contraste AA sobre el papel. */
+  --paper: #ffffff;
+  --paper-2: #f3f4f6;
+  --paper-ink: #1f2328;
+  --paper-muted: #4b5563;
+  --paper-line: #9ca3af;
+
+  /* Foco visible (teclado): un solo estilo en toda la tienda */
+  --focus-ring: 2px solid var(--accent-ink);
+
+  /* Fondo de diálogos y paneles sobre la página */
+  --scrim: color-mix(in oklab, var(--bg) 82%, transparent);
+
   /* Alto del header fijo, para offsets de sticky */
   --header-h: 70px;
 }

@@ -1,14 +1,16 @@
 /* Detalle del evento */
 
 .tk-event { margin: calc(var(--sp-5) * -1) calc(var(--bs-gutter-x, 1.5rem) * -0.5) 0; }
-.tk-event--with-bar { padding-bottom: 104px; }
+.tk-event--with-bar { padding-bottom: 120px; }
 
 .tk-event-loading { display: grid; place-items: center; min-height: 60dvh; }
 .tk-event-missing { max-width: 520px; margin: var(--sp-7) auto; padding: 0 var(--sp-4); display: grid; gap: var(--sp-4); justify-items: start; }
 .tk-event-missing h1 { font-size: var(--fs-xl); margin: 0; }
 .tk-event-missing p { color: var(--text-muted); margin: 0; }
 
-/* Hero: el póster es el protagonista; el título se monta sobre su borde inferior. */
+/* Hero: el póster es el protagonista; el título se monta sobre su borde inferior
+   (en pantallas anchas). En celular el título va DEBAJO de la imagen: encima se
+   enciman las letras del póster con las del título y no se lee ninguno (V-7). */
 .tk-event__hero {
   position: relative;
   height: clamp(360px, 58dvh, 620px);
@@ -19,23 +21,48 @@
 .tk-event__hero::after {
   content: '';
   position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(to top, var(--bg) 2%, color-mix(in oklab, var(--bg) 55%, transparent) 38%, transparent 70%);
+  background: linear-gradient(
+    to top,
+    var(--bg) 0%,
+    color-mix(in oklab, var(--bg) 88%, transparent) 30%,
+    color-mix(in oklab, var(--bg) 45%, transparent) 58%,
+    transparent 82%
+  );
 }
 .tk-event__hero-text {
   position: absolute; inset: auto 0 0;
   max-width: 1200px; margin: 0 auto;
   padding: 0 var(--sp-4) var(--sp-5);
+  text-shadow: 0 1px 12px color-mix(in oklab, var(--bg) 80%, transparent);
 }
 .tk-event__back {
+  position: absolute; top: var(--sp-4); left: var(--sp-4); z-index: 1;
   display: inline-flex; align-items: center; gap: var(--sp-2);
-  min-height: 40px;
+  min-height: 44px; padding: 0 var(--sp-4) 0 var(--sp-3);
+  background: color-mix(in oklab, var(--bg) 78%, transparent);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
   color: var(--text); text-decoration: none; font-weight: 600; font-size: var(--fs-sm);
-  opacity: 0.85;
 }
 .tk-event__back::before { content: '‹'; font-size: 1.4em; line-height: 1; }
-.tk-event__back:hover { opacity: 1; }
+.tk-event__back:hover { background: var(--surface-2); color: var(--text); }
 .tk-event__artist { margin: var(--sp-2) 0 0; color: var(--accent-ink); font-weight: 700; font-size: var(--fs-md); }
 .tk-event__title { font-size: var(--fs-2xl); margin: var(--sp-1) 0 0; max-width: 22ch; }
+
+@media (max-width: 767px) {
+  .tk-event__hero { height: auto; overflow: visible; display: grid; }
+  .tk-event__hero::after { display: none; }
+  .tk-event__back { position: static; justify-self: start; margin: var(--sp-3) var(--sp-4); }
+  .tk-event__poster {
+    position: static; z-index: auto;
+    height: auto; max-height: 70dvh;
+    object-fit: contain;
+    background: var(--surface-1);
+  }
+  .tk-event__hero-text { position: static; padding: var(--sp-4) var(--sp-4) 0; text-shadow: none; }
+  .tk-event__title { font-size: clamp(1.75rem, 7vw, 2.5rem); }
+}
 
 /* Cuerpo */
 .tk-event__body {
@@ -55,7 +82,10 @@
 @media (min-width: 640px) { .tk-event__facts { grid-template-columns: auto 1fr; column-gap: var(--sp-7); } }
 .tk-event__facts dt { color: var(--text-muted); font-weight: 400; font-size: var(--fs-sm); margin-bottom: var(--sp-1); }
 .tk-event__facts dd { margin: 0; font-size: var(--fs-md); font-weight: 600; }
-.tk-event__map { display: inline-block; margin-left: var(--sp-3); color: var(--accent-ink); font-weight: 600; font-size: var(--fs-sm); }
+.tk-event__map {
+  display: inline-flex; align-items: center; min-height: 44px;
+  margin-left: var(--sp-3); color: var(--accent-ink); font-weight: 600; font-size: var(--fs-sm);
+}
 
 .tk-event__desc { max-width: 68ch; color: var(--text-muted); line-height: 1.7; }
 .tk-event__desc a { color: var(--accent-ink); }
@@ -69,6 +99,7 @@
 }
 .tk-event__tickets-title { font-size: var(--fs-lg); margin: 0 0 var(--sp-4); }
 .tk-event__tickets-skeleton { display: grid; gap: var(--sp-3); }
+.tk-event__tickets-error { display: grid; gap: var(--sp-3); justify-items: start; }
 
 /* Barra de compra fija */
 .tk-buybar {
@@ -83,11 +114,13 @@
   max-width: 1200px; margin: 0 auto;
   display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4);
 }
+.tk-buybar__sum { display: grid; min-width: 0; }
 .tk-buybar__inner strong { display: block; font-size: var(--fs-sm); color: var(--text-muted); font-weight: 600; }
 .tk-buybar__total {
   font-stretch: var(--wdth-display);
   font-size: var(--fs-lg); font-weight: 800;
 }
+.tk-buybar__note { font-size: var(--fs-xs); color: var(--text-muted); }
 @media (prefers-reduced-transparency: reduce) {
   .tk-buybar { background: var(--surface-2); backdrop-filter: none; }
 }
@@ -103,17 +136,21 @@
 }
 .tk-tier + .tk-tier { border-top: 1px solid var(--line); }
 .tk-tier:first-child { padding-top: 0; }
-.tk-tier--soldout .tk-tier__main { opacity: 0.55; }
+.tk-tier--soldout .tk-tier__name, .tk-tier--soldout .tk-tier__price { text-decoration: line-through; color: var(--text-muted); }
 .tk-tier__name { font-size: var(--fs-md); font-stretch: var(--wdth-body); font-weight: 700; margin: 0; }
 .tk-tier__price { margin: var(--sp-1) 0 0; font-size: var(--fs-md); color: var(--text); }
 .tk-tier__note { margin: var(--sp-1) 0 0; font-size: var(--fs-xs); color: var(--text-muted); }
 .tk-tier__note--low { color: var(--warn); }
 .tk-tier__note--out { color: var(--text-muted); font-weight: 600; }
-.tk-tier__add { min-height: 44px; padding: 0 var(--sp-4); font-size: var(--fs-sm); }
+.tk-tier__subtotal { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); color: var(--text-muted); }
+.tk-tier__subtotal strong { color: var(--text); }
+.tk-tiers__intro { margin: calc(var(--sp-2) * -1) 0 var(--sp-4); font-size: var(--fs-sm); }
+.tk-tiers__foot { margin-top: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid var(--line); }
 .tk-tier__donation { grid-column: 1 / -1; }
 
 .tk-stepper {
   display: inline-flex; align-items: center;
+  background: var(--surface-2);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-control);
   overflow: hidden;
@@ -124,12 +161,14 @@
   color: var(--text); font-size: 1.25rem; line-height: 1; cursor: pointer;
 }
 .tk-stepper button:hover:not(:disabled) { background: var(--surface-2); }
-.tk-stepper button:disabled { color: var(--text-faint); cursor: not-allowed; }
-.tk-stepper output { min-width: 2.25rem; text-align: center; font-weight: 700; }
+.tk-stepper button:disabled { color: var(--text-muted); opacity: 0.45; cursor: not-allowed; }
+.tk-stepper button:focus-visible { outline-offset: -3px; }
+.tk-tier--picked .tk-stepper { border-color: var(--accent-ink); }
+.tk-stepper output { min-width: 2.5rem; text-align: center; font-weight: 700; font-size: var(--fs-md); }
 
 .tk-event__share { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-4); }
 .tk-event__share-btn {
-  min-height: 40px; padding: 0 var(--sp-4); font-size: var(--fs-sm);
+  min-height: 44px; padding: 0 var(--sp-4); font-size: var(--fs-sm);
   background: color-mix(in oklab, var(--bg) 55%, transparent);
   backdrop-filter: blur(8px);
 }
@@ -147,3 +186,4 @@
 }
 .tk-queue__ahead span { color: var(--text-muted); font-size: var(--fs-sm); }
 .tk-queue__lead { margin: 0; font-weight: 600; }
+.tk-queue__retry { justify-self: start; }

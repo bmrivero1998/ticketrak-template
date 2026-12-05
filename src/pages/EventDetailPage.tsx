@@ -99,6 +99,7 @@ export default function EventDetailPage() {
   return (
     <article className={`tk-event ${showBar ? 'tk-event--with-bar' : ''}`}>
       <header className="tk-event__hero">
+        <Link to="/" className="tk-event__back">Ver todos los eventos</Link>
         <img
           className="tk-event__poster"
           src={event.poster_image_url || 'https://placehold.co/1200x800/111/333?text=Evento'}
@@ -106,14 +107,13 @@ export default function EventDetailPage() {
           fetchPriority="high"
         />
         <div className="tk-event__hero-text">
-          <Link to="/" className="tk-event__back">Cartelera</Link>
           {event.artist_name && event.artist_name !== event.name && (
             <p className="tk-event__artist">{event.artist_name}</p>
           )}
           <h1 className="tk-event__title">{event.name}</h1>
           <div className="tk-event__share">
             <button type="button" className="tk-btn tk-btn--ghost tk-event__share-btn" onClick={handleShare}>
-              Compartir
+              Compartir evento
             </button>
             <span className="tk-help" role="status" aria-live="polite">{shareNote}</span>
           </div>
@@ -153,18 +153,23 @@ export default function EventDetailPage() {
         </div>
 
         <aside className="tk-event__tickets" aria-labelledby="tickets-title">
-          <h2 id="tickets-title" className="tk-event__tickets-title">Boletos</h2>
+          <h2 id="tickets-title" className="tk-event__tickets-title">Elige tus boletos</h2>
           {loadingTiers ? (
             <div className="tk-event__tickets-skeleton" aria-hidden="true">
               <div className="tk-skeleton" style={{ height: 96 }} />
               <div className="tk-skeleton" style={{ height: 96 }} />
             </div>
           ) : tiersError ? (
-            <div className="tk-alert tk-alert--danger" role="alert">
-              No pudimos cargar los boletos. Recarga la página para intentar de nuevo.
+            <div className="tk-event__tickets-error">
+              <div className="tk-alert tk-alert--danger" role="alert">
+                No pudimos cargar los boletos. Revisa tu conexión e intenta de nuevo.
+              </div>
+              <button type="button" className="tk-btn tk-btn--ghost" onClick={() => window.location.reload()}>
+                Intentar de nuevo
+              </button>
             </div>
           ) : eventTiers.length === 0 ? (
-            <p className="tk-help">Este evento todavía no tiene boletos a la venta.</p>
+            <p className="tk-help">Este evento todavía no tiene boletos a la venta. Vuelve pronto.</p>
           ) : (
             <QueueGate enabled={Number(event.waiting_room_enabled) === 1} eventId={event.id}>
               <TierSelector
@@ -183,12 +188,15 @@ export default function EventDetailPage() {
       {showBar && (
         <div className="tk-buybar" role="region" aria-label="Tu selección">
           <div className="tk-buybar__inner">
-            <div>
+            <div className="tk-buybar__sum">
               <strong className="tk-num">{pluralTickets(totalItems)}</strong>
-              <span className="tk-buybar__total tk-num">{totalCents === 0 ? 'Gratis' : formatMoney(totalCents, currency)}</span>
+              <span className="tk-buybar__total tk-num">
+                {totalCents === 0 ? 'Gratis' : `Total ${formatMoney(totalCents, currency)}`}
+              </span>
+              {totalCents > 0 && <span className="tk-buybar__note">Ya incluye impuestos y cargos</span>}
             </div>
             <button type="button" className="tk-btn tk-btn--primary" onClick={() => navigate('/checkout')}>
-              Ir a pagar
+              Continuar
             </button>
           </div>
         </div>
