@@ -1,20 +1,31 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { requestVaultCode, vaultLogin } from '@/services/api'
 import { Spinner } from '@/components/ui/Spinner'
+import '@/styles/account.css'
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/**
+ * Entrada a "Mis boletos" sin contraseña: el comprador escribe el correo con
+ * el que compró, le llega un código de 6 números y con eso entra.
+ */
 export default function AuthPage() {
   const [email, setEmail] = useState('')
+  const [emailTouched, setEmailTouched] = useState(false)
   const [code, setCode] = useState('')
   const [step, setStep] = useState<1 | 2>(1)
   const [loading, setLoading] = useState(false)
+  const [resent, setResent] = useState(false)
   const [error, setError] = useState<string | null>(() =>
     new URLSearchParams(window.location.search).get('sesion') === 'vencida'
-      ? 'Tu sesión venció. Pide un código nuevo para ver tus boletos.'
+      ? 'Tu sesión terminó por seguridad. Pide un código nuevo para volver a ver tus boletos.'
       : null,
   )
   const [cooldown, setCooldown] = useState(0)
   const navigate = useNavigate()
+
+  const emailValid = EMAIL_RE.test(email.trim())
 
   useEffect(() => {
     if (cooldown <= 0) return
@@ -22,330 +33,200 @@ export default function AuthPage() {
     return () => clearInterval(timer)
   }, [cooldown])
 
-  // 🔑 Si ya hay token → directo al vault
+  // Si ya hay sesión, directo a sus boletos.
   useEffect(() => {
-    const token = localStorage.getItem('MT_FAN_TOKEN')
+    let token: string | null = null
+    try {
+      token = localStorage.getItem('MT_FAN_TOKEN')
+    } catch {
+      /* almacenamiento bloqueado */
+    }
     if (token) navigate('/vault', { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const handleRequest = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (cooldown > 0) return
+  const sendCode = async () => {
     setError(null)
     setLoading(true)
     try {
-      await requestVaultCode(email)
-      setStep(2)
+      await requestVaultCode(email.trim())
       setCooldown(30)
+      return true
     } catch {
-      setError('No pudimos enviar el código. Revisa tu correo.')
+      setError('No pudimos enviar el código. Revisa que tu correo esté bien escrito e intenta de nuevo.')
+      return false
     } finally {
       setLoading(false)
     }
   }
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleRequest = async (e: FormEvent) => {
     e.preventDefault()
+    setEmailTouched(true)
+    if (!emailValid || cooldown > 0 || loading) return
+    if (await sendCode()) {
+      setResent(false)
+      setStep(2)
+    }
+  }
+
+  const handleResend = async () => {
+    if (cooldown > 0 || loading) return
+    setCode('')
+    if (await sendCode()) setResent(true)
+  }
+
+  const handleLogin = async (e: FormEvent) => {
+    e.preventDefault()
+    if (loading) return
+    if (code.length !== 6) {
+      setError('El código tiene 6 números. Revisa el correo que te enviamos.')
+      return
+    }
     setError(null)
     setLoading(true)
     try {
-      await vaultLogin(email, code)
+      await vaultLogin(email.trim(), code)
       navigate('/vault', { replace: true })
     } catch {
-      setError('El código es inválido o ya expiró.')
+      setError('Ese código no es correcto o ya venció. Revisa el último correo que te enviamos o pide uno nuevo.')
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <>
-      <style>{`
+    <div className="tk-auth">
+      <div className="tk-auth__card">
+        <header className="tk-auth__head">
+          <p className="tk-auth__step">Paso {step} de 2</p>
+          <h1 className="tk-auth__title">Mis boletos</h1>
+          <p className="tk-auth__lead">
+            {step === 1
+              ? 'Aquí ves los boletos que compraste. No necesitas contraseña: te mandamos un código a tu correo.'
+              : 'Te enviamos un código de 6 números. Escríbelo aquí para entrar.'}
+          </p>
+        </header>
 
-        .auth-wrapper {
-          min-height: 100vh;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 1.5rem;
-          font-family: var(--font);
-        }
-
-        .auth-card {
-          width: 100%;
-          max-width: 400px;
-          background: rgba(255,255,255,0.04);
-          border: 1px solid rgba(255,255,255,0.09);
-          border-radius: 20px;
-          overflow: hidden;
-          backdrop-filter: blur(20px);
-          animation: cardIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
-        }
-
-        @keyframes cardIn {
-          from { opacity: 0; transform: translateY(28px) scale(0.97); }
-          to   { opacity: 1; transform: translateY(0)    scale(1);    }
-        }
-
-        /* Header */
-        .auth-header {
-          padding: 32px 32px 24px;
-          text-align: center;
-          border-bottom: 1px solid rgba(255,255,255,0.07);
-        }
-        .auth-icon {
-          font-size: 36px;
-          line-height: 1;
-          margin-bottom: 12px;
-        }
-        .auth-title {
-          font-family: var(--font); font-stretch: var(--wdth-display);
-          font-size: 26px;
-          font-weight: 800;
-          color: #fff;
-          letter-spacing: 0.02em;
-          margin: 0 0 4px;
-        }
-        .auth-subtitle {
-          font-size: 13px;
-          color: rgba(255,255,255,0.4);
-          margin: 0;
-        }
-
-        /* Body */
-        .auth-body {
-          padding: 28px 32px 32px;
-        }
-
-        /* Step indicator */
-        .auth-steps {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 8px;
-          margin-bottom: 28px;
-        }
-        .auth-step-dot {
-          width: 8px; height: 8px;
-          border-radius: 50%;
-          background: rgba(255,255,255,0.15);
-          transition: all 0.25s;
-        }
-        .auth-step-dot.active {
-          background: #fff;
-          width: 24px;
-          border-radius: 4px;
-        }
-
-        /* Label */
-        .auth-label {
-          font-family: var(--font); font-stretch: var(--wdth-display);
-          font-size: 11px;
-          font-weight: 700;
-          letter-spacing: 0.12em;
-          text-transform: uppercase;
-          color: rgba(255,255,255,0.4);
-          margin-bottom: 8px;
-          display: block;
-        }
-
-        /* Inputs */
-        .auth-input {
-          width: 100%;
-          background: rgba(255,255,255,0.06) !important;
-          border: 1.5px solid rgba(255,255,255,0.1) !important;
-          border-radius: 12px !important;
-          color: #fff !important;
-          font-family: var(--font) !important;
-          font-size: 15px !important;
-          padding: 13px 16px !important;
-          transition: border-color 0.2s, background 0.2s !important;
-          outline: none !important;
-          box-shadow: none !important;
-        }
-        .auth-input:focus {
-          border-color: rgba(255,255,255,0.35) !important;
-          background: rgba(255,255,255,0.09) !important;
-        }
-        .auth-input::placeholder { color: rgba(255,255,255,0.25) !important; }
-
-        /* Code input — grande y centrado */
-        .auth-input-code {
-          font-family: var(--font) !important; font-stretch: var(--wdth-display);
-          font-size: 32px !important;
-          font-weight: 700 !important;
-          letter-spacing: 0.25em !important;
-          text-align: center !important;
-          padding: 16px !important;
-        }
-
-        /* Hint */
-        .auth-hint {
-          font-size: 13px;
-          color: rgba(255,255,255,0.38);
-          text-align: center;
-          margin-top: 10px;
-        }
-        .auth-hint strong { color: rgba(255,255,255,0.7); font-weight: 600; }
-
-        /* Error */
-        .auth-error {
-          background: rgba(239,68,68,0.1);
-          border: 1px solid rgba(239,68,68,0.25);
-          border-radius: 10px;
-          padding: 10px 14px;
-          font-size: 13px;
-          color: rgb(252,165,165);
-          margin-bottom: 16px;
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          animation: errIn 0.2s ease;
-        }
-        @keyframes errIn {
-          from { opacity: 0; transform: translateY(-4px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-
-        /* Submit button */
-        .auth-btn {
-          width: 100%;
-          font-family: var(--font);
-          font-size: var(--fs-md);
-          font-weight: 700;
-          background: var(--accent);
-          color: var(--on-accent);
-          border: none;
-          border-radius: 12px;
-          padding: 14px;
-          cursor: pointer;
-          transition: background 0.15s, transform 0.1s;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 8px;
-          margin-top: 20px;
-        }
-        .auth-btn:hover:not(:disabled) { background: color-mix(in oklab, var(--accent), white 10%); }
-        .auth-btn:active:not(:disabled) { transform: scale(0.98); }
-        .auth-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-
-        /* Back link */
-        .auth-back {
-          display: block;
-          text-align: center;
-          margin-top: 14px;
-          font-size: 13px;
-          color: rgba(255,255,255,0.35);
-          background: none;
-          border: none;
-          cursor: pointer;
-          padding: 0;
-          transition: color 0.15s;
-          font-family: var(--font);
-        }
-        .auth-back:hover { color: rgba(255,255,255,0.7); }
-
-        /* Slide transition */
-        .step-slide {
-          animation: slideIn 0.28s cubic-bezier(0.25, 1, 0.5, 1);
-        }
-        @keyframes slideIn {
-          from { opacity: 0; transform: translateX(16px); }
-          to   { opacity: 1; transform: translateX(0); }
-        }
-      `}</style>
-
-      <div className="auth-wrapper">
-        <div className="auth-card">
-
-          {/* Header */}
-          <div className="auth-header">
-            <div className="auth-icon">🎟️</div>
-            <h1 className="auth-title">Mis Boletos</h1>
-            <p className="auth-subtitle">
-              {step === 1 ? 'Ingresa tu correo para continuar' : 'Revisa tu bandeja de entrada'}
-            </p>
+        {error && (
+          <div className="tk-alert tk-alert--danger" role="alert">
+            {error}
           </div>
+        )}
 
-          {/* Body */}
-          <div className="auth-body">
-
-            {/* Step dots */}
-            <div className="auth-steps">
-              <div className={`auth-step-dot ${step === 1 ? 'active' : ''}`} />
-              <div className={`auth-step-dot ${step === 2 ? 'active' : ''}`} />
+        {step === 1 ? (
+          <form className="tk-auth__form" onSubmit={handleRequest} noValidate>
+            <div className="tk-field">
+              <label htmlFor="auth-email" className="tk-label">Correo con el que compraste</label>
+              <input
+                id="auth-email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                className="tk-input"
+                placeholder="nombre@correo.com"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value)
+                  setError(null)
+                }}
+                onBlur={() => setEmailTouched(true)}
+                aria-invalid={emailTouched && !emailValid}
+                aria-describedby="auth-email-help"
+                required
+                autoFocus
+              />
+              {emailTouched && !emailValid ? (
+                <p id="auth-email-help" className="tk-error-text">Revisa tu correo: debe verse así, nombre@correo.com.</p>
+              ) : (
+                <p id="auth-email-help" className="tk-help">Usa el mismo correo que escribiste al pagar tus boletos.</p>
+              )}
             </div>
 
-            {/* Error */}
-            {error && (
-              <div className="auth-error">
-                <span>⚠️</span> {error}
-              </div>
-            )}
-
-            <form onSubmit={step === 1 ? handleRequest : handleLogin}>
-              <div className="step-slide" key={step}>
-                {step === 1 ? (
-                  <>
-                    <label className="auth-label">Correo electrónico</label>
-                    <input
-                      type="email"
-                      className="auth-input"
-                      placeholder="ejemplo@correo.com"
-                      value={email}
-                      onChange={(e) => { setEmail(e.target.value); setError(null) }}
-                      required
-                      autoFocus
-                    />
-                  </>
-                ) : (
-                  <>
-                    <label className="auth-label">Código de 6 dígitos</label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      className="auth-input auth-input-code"
-                      placeholder="000000"
-                      maxLength={6}
-                      value={code}
-                      onChange={(e) => { setCode(e.target.value.replace(/\D/g, '')); setError(null) }}
-                      autoFocus
-                      required
-                    />
-                    <p className="auth-hint">
-                      Enviamos el código a <strong>{email}</strong>
-                    </p>
-                  </>
-                )}
-              </div>
-
-              <button className="auth-btn" type="submit" disabled={loading || (step === 1 && cooldown > 0)}>
-                {loading
-                  ? <Spinner size={18} />
-                  : step === 1
-                    ? cooldown > 0
-                      ? <>Reintentar en {cooldown}s</>
-                      : <>Obtener código <span>→</span></>
-                    : <>Acceder <span>→</span></>
-                }
-              </button>
-
-              {step === 2 && (
-                <button
-                  type="button"
-                  className="auth-back"
-                  onClick={() => { setStep(1); setCode(''); setError(null) }}
-                >
-                  ← Cambiar correo
-                </button>
+            <button className="tk-btn tk-btn--primary tk-btn--block" type="submit" disabled={loading || cooldown > 0}>
+              {loading ? (
+                <>
+                  <Spinner size={18} /> Enviando código…
+                </>
+              ) : cooldown > 0 ? (
+                `Puedes pedir otro código en ${cooldown} s`
+              ) : (
+                'Enviarme el código'
               )}
-            </form>
+            </button>
 
-          </div>
-        </div>
+            <ol className="tk-next tk-auth__how" aria-label="Cómo funciona">
+              <li>Escribe tu correo y toca <strong>Enviarme el código</strong>.</li>
+              <li>Abre el correo que te llega (revisa spam o promociones si no lo ves).</li>
+              <li>Escribe aquí el código de 6 números y listo.</li>
+            </ol>
+          </form>
+        ) : (
+          <form className="tk-auth__form" onSubmit={handleLogin} noValidate>
+            <p className="tk-auth__sent" role="status">
+              {resent ? 'Te enviamos un código nuevo a ' : 'Lo enviamos a '}
+              <strong>{email.trim()}</strong>
+            </p>
+
+            <div className="tk-field">
+              <label htmlFor="auth-code" className="tk-label">Código de 6 números</label>
+              <input
+                id="auth-code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]*"
+                className="tk-input tk-auth__code tk-num"
+                placeholder="123456"
+                maxLength={6}
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value.replace(/\D/g, ''))
+                  setError(null)
+                }}
+                aria-describedby="auth-code-help"
+                autoFocus
+                required
+              />
+              <p id="auth-code-help" className="tk-help">
+                Tarda hasta un minuto en llegar. Si no lo ves, revisa spam o promociones.
+              </p>
+            </div>
+
+            <button className="tk-btn tk-btn--primary tk-btn--block" type="submit" disabled={loading}>
+              {loading ? (
+                <>
+                  <Spinner size={18} /> Revisando…
+                </>
+              ) : (
+                'Ver mis boletos'
+              )}
+            </button>
+
+            <div className="tk-auth__alt">
+              <button
+                type="button"
+                className="tk-btn tk-btn--link tk-btn--link-tap"
+                onClick={handleResend}
+                disabled={loading || cooldown > 0}
+              >
+                {cooldown > 0 ? `Reenviar código en ${cooldown} s` : 'Reenviar código'}
+              </button>
+              <button
+                type="button"
+                className="tk-btn tk-btn--link tk-btn--link-tap"
+                onClick={() => {
+                  setStep(1)
+                  setCode('')
+                  setError(null)
+                }}
+              >
+                Usar otro correo
+              </button>
+            </div>
+          </form>
+        )}
       </div>
-    </>
+    </div>
   )
 }

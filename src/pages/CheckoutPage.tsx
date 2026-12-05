@@ -10,6 +10,7 @@ import { Spinner } from '@/components/ui/Spinner'
 import { useCart, unitPriceOf } from '@/context/CartContext'
 import { CONFIG } from '@/config'
 import { formatMoney } from '@/lib/format'
+import { mxStateFromPostalCode, lookupColonias } from '@/lib/postalCode'
 import {
   createReservation,
   createCheckoutSession,
@@ -40,7 +41,15 @@ const EMPTY_BILLING = {
 // ─────────────────────────────────────────────
 // Formulario de Stripe
 // ─────────────────────────────────────────────
-function StripePaymentForm({ totalLabel, onBusyChange }: { totalLabel: string; onBusyChange: (b: boolean) => void }) {
+function StripePaymentForm({
+  totalLabel,
+  email,
+  onBusyChange,
+}: {
+  totalLabel: string
+  email: string
+  onBusyChange: (b: boolean) => void
+}) {
   const stripe = useStripe()
   const elements = useElements()
   const [busy, setBusy] = useState(false)
@@ -60,25 +69,54 @@ function StripePaymentForm({ totalLabel, onBusyChange }: { totalLabel: string; o
 
     // Si no hubo error, Stripe ya redirigió.
     if (error) {
-      setError(error.message || 'No se pudo procesar el pago. Revisa los datos de tu tarjeta.')
+      setError(
+        error.message
+          ? `${error.message} Revisa los datos o prueba con otra tarjeta.`
+          : 'No se pudo procesar el pago. Revisa los datos de tu tarjeta o prueba con otra.',
+      )
       setBusy(false)
       onBusyChange(false)
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="tk-panel" aria-labelledby="pay-title">
-      <h2 id="pay-title" className="tk-panel__title">Pago</h2>
-      <PaymentElement />
-      {error && (
-        <div className="tk-alert tk-alert--danger" role="alert">
-          {error}
-        </div>
-      )}
-      <button type="submit" className="tk-btn tk-btn--primary tk-btn--block" disabled={busy || !stripe}>
-        {busy ? 'Procesando pago…' : `Pagar ${totalLabel}`}
-      </button>
-    </form>
+    <div className="tk-pay-stack">
+      <form onSubmit={handleSubmit} className="tk-panel" aria-labelledby="pay-title">
+        <h2 id="pay-title" className="tk-panel__title">Paga con tarjeta</h2>
+        <PaymentElement />
+        {error && (
+          <div className="tk-alert tk-alert--danger" role="alert">
+            {error}
+          </div>
+        )}
+        <button type="submit" className="tk-btn tk-btn--primary tk-btn--block" disabled={busy || !stripe}>
+          {busy ? 'Procesando pago, no cierres esta página…' : `Pagar ${totalLabel}`}
+        </button>
+        <p className="tk-secure">
+          Pago seguro procesado por Stripe. Esta tienda no ve ni guarda los datos de tu tarjeta.
+        </p>
+      </form>
+      <AfterPayment email={email} />
+    </div>
+  )
+}
+
+/** Qué pasa después de pagar: el comprador primerizo no sabe dónde quedan sus boletos. */
+function AfterPayment({ email }: { email: string }) {
+  return (
+    <section className="tk-after" aria-labelledby="after-title">
+      <h3 id="after-title" className="tk-after__title">¿Qué pasa después de pagar?</h3>
+      <ol className="tk-next">
+        <li>
+          Te enviamos un correo a <strong>{email}</strong> con tus boletos y su código QR. Si no lo ves, revisa
+          spam o promociones.
+        </li>
+        <li>
+          También los encuentras en <strong>Mis boletos</strong> (arriba en el menú) con ese mismo correo.
+        </li>
+        <li>El día del evento muestra el código QR en la entrada, desde tu celular o impreso.</li>
+      </ol>
+    </section>
   )
 }
 
@@ -101,11 +139,14 @@ export default function CheckoutPage() {
   const [email, setEmail] = useState('')
   const [emailTouched, setEmailTouched] = useState(false)
   const [customerName, setCustomerName] = useState('')
+  const [nameTouched, setNameTouched] = useState(false)
   const [phone, setPhone] = useState('')
   const [wantsInvoice, setWantsInvoice] = useState(false)
   const [billing, setBilling] = useState(EMPTY_BILLING)
   const [colonias, setColonias] = useState<string[]>([])
   const [loadingCP, setLoadingCP] = useState(false)
+  const cpRequestRef = useRef(0)
+  const autoStateRef = useRef('')
 
   const [reservationId, setReservationId] = useState<string | null>(null)
   const [expiresAt, setExpiresAt] = useState<string | null>(null)
@@ -280,11 +321,13 @@ export default function CheckoutPage() {
     if (busy || !projectId || !eventId) return
 
     if (!customerName.trim()) {
-      setError('Escribe tu nombre para emitir los boletos.')
+      setNameTouched(true)
+      setError('Escribe tu nombre completo para continuar.')
+      document.getElementById('name')?.focus()
       return
     }
     if (wantsInvoice && (!billing.tax_id || !billing.legal_name || !billing.postal_code || !billing.address)) {
-      setError('Para facturar necesitamos RFC, razón social, código postal y dirección.')
+      setError('Para tu factura faltan datos: RFC, razón social, código postal y calle y número. Complétalos o desmarca "Necesito factura".')
       return
     }
 
@@ -314,7 +357,11 @@ export default function CheckoutPage() {
       await preparePayment(res.id, appliedCode)
     } catch (err) {
       setBusy(false)
-      setError(err instanceof Error ? err.message : 'No pudimos apartar tus boletos.')
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'No pudimos apartar tus boletos. Revisa tu conexión e intenta de nuevo.',
+      )
     }
   }
 
@@ -327,7 +374,7 @@ export default function CheckoutPage() {
     setCouponBusy(false)
 
     if (!result) {
-      setCouponMessage('No se pudo validar el código. Intenta de nuevo.')
+      setCouponMessage('No pudimos revisar el código. Revisa tu conexión e intenta de nuevo.')
       return
     }
 
@@ -344,30 +391,38 @@ export default function CheckoutPage() {
     } else if (discountCents > 0) {
       setCouponMessage('Ya tienes un descuento mayor aplicado; se mantiene ese.')
     } else {
-      setCouponMessage('Ese código no aplica a estos boletos.')
+      setCouponMessage('Ese código no aplica a estos boletos. Revisa que esté bien escrito.')
     }
   }
 
   // ── Factura: código postal ──
+  // El estado sale del CP sin internet; las colonias son sugerencias del
+  // servicio externo y la colonia siempre se puede escribir a mano.
   const handlePostalCodeChange = async (cp: string) => {
+    const requestId = ++cpRequestRef.current
     setBilling((prev) => ({ ...prev, postal_code: cp }))
-    if (cp.length !== 5) return
-    setLoadingCP(true)
-    try {
-      const res = await fetch(`https://api.zippopotam.us/mx/${cp}`)
-      const data = await res.json()
-      const places: any[] = data.places || []
-      const list = places.map((p) => p['place name'])
-      setColonias(list)
-      setBilling((prev) => ({
-        ...prev,
-        state: places[0]?.state || prev.state,
-        neighborhood: list.length === 1 ? list[0] : prev.neighborhood,
-      }))
-    } catch {
+    if (cp.length !== 5) {
       setColonias([])
-    } finally {
       setLoadingCP(false)
+      return
+    }
+    const state = mxStateFromPostalCode(cp)
+    if (state) {
+      setBilling((prev) => {
+        // Solo se reemplaza un estado vacío o uno que pusimos nosotros.
+        if (prev.state && prev.state !== autoStateRef.current) return prev
+        autoStateRef.current = state
+        return { ...prev, state }
+      })
+    }
+    setLoadingCP(true)
+    const list = await lookupColonias(cp)
+    // Si ya escribió otro CP, esta respuesta llegó tarde y se ignora.
+    if (requestId !== cpRequestRef.current) return
+    setLoadingCP(false)
+    setColonias(list)
+    if (list.length === 1) {
+      setBilling((prev) => (prev.neighborhood ? prev : { ...prev, neighborhood: list[0] }))
     }
   }
 
@@ -388,11 +443,11 @@ export default function CheckoutPage() {
     return (
       <div className="tk-checkout">
         <div className="tk-panel" style={{ maxWidth: 520 }}>
-          <h1 className="tk-panel__title">Tu carrito está vacío</h1>
+          <h1 className="tk-panel__title">No tienes boletos por pagar</h1>
           <p className="tk-panel__lead" style={{ margin: 0 }}>
-            Elige boletos en la cartelera y vuelve aquí para pagarlos.
+            Elige un evento, escoge cuántos boletos quieres y vuelve aquí para pagarlos.
           </p>
-          <Link to="/" className="tk-btn tk-btn--primary">Ver cartelera</Link>
+          <Link to="/" className="tk-btn tk-btn--primary">Ver eventos</Link>
         </div>
       </div>
     )
@@ -412,6 +467,7 @@ export default function CheckoutPage() {
         <div className="tk-checkout">
           <header className="tk-checkout__head">
             <h1 className="tk-checkout__title">Pagar boletos</h1>
+            <p className="tk-checkout__sub">Son 3 pasos cortos. Tus boletos llegan a tu correo en cuanto pagas.</p>
           </header>
 
           <div className="tk-checkout__grid">
@@ -430,7 +486,8 @@ export default function CheckoutPage() {
 
               {expired && (
                 <div className="tk-alert tk-alert--warn" role="alert" style={{ marginBottom: 'var(--sp-4)' }}>
-                  Tu apartado venció y los boletos volvieron a la venta. Confirma tus datos para apartarlos de nuevo.
+                  Se acabó el tiempo para pagar y los boletos volvieron a la venta. No se te cobró nada. Toca
+                  "Apartar boletos y pagar" para intentarlo de nuevo.
                 </div>
               )}
 
@@ -453,16 +510,21 @@ export default function CheckoutPage() {
                       aria-describedby="email-help"
                       required
                       autoFocus
+                      placeholder="nombre@correo.com"
                     />
                     {emailTouched && !emailValid ? (
-                      <p id="email-help" className="tk-error-text">Escribe un correo válido, por ejemplo nombre@correo.com.</p>
+                      <p id="email-help" className="tk-error-text">
+                        Revisa tu correo: debe verse así, nombre@correo.com.
+                      </p>
                     ) : (
-                      <p id="email-help" className="tk-help">Ahí llegan tus boletos con su código QR.</p>
+                      <p id="email-help" className="tk-help">
+                        Ahí te llegan tus boletos con su código QR. Usa un correo que revises seguido.
+                      </p>
                     )}
                   </div>
                   {error && <div className="tk-alert tk-alert--danger" role="alert">{error}</div>}
                   <button type="submit" className="tk-btn tk-btn--primary tk-btn--block" disabled={busy}>
-                    {busy ? 'Revisando…' : 'Continuar'}
+                    {busy ? 'Revisando…' : 'Continuar con mis datos'}
                   </button>
                 </form>
               )}
@@ -473,8 +535,12 @@ export default function CheckoutPage() {
                   <h2 id="details-title" className="tk-panel__title">Tus datos</h2>
                   <div className="tk-recap">
                     <span>Boletos para <strong>{email}</strong></span>
-                    <button type="button" className="tk-btn tk-btn--link" onClick={() => { setError(null); setStep('email') }}>
-                      Cambiar
+                    <button
+                      type="button"
+                      className="tk-btn tk-btn--link tk-btn--link-tap"
+                      onClick={() => { setError(null); setStep('email') }}
+                    >
+                      Cambiar correo
                     </button>
                   </div>
 
@@ -485,22 +551,36 @@ export default function CheckoutPage() {
                         id="name"
                         className="tk-input"
                         autoComplete="name"
+                        placeholder="Ej. Ana López García"
                         value={customerName}
                         onChange={(e) => setCustomerName(e.target.value)}
+                        onBlur={() => setNameTouched(true)}
+                        aria-invalid={nameTouched && !customerName.trim()}
+                        aria-describedby="name-help"
                         required
                       />
+                      {nameTouched && !customerName.trim() ? (
+                        <p id="name-help" className="tk-error-text">Escribe tu nombre completo.</p>
+                      ) : (
+                        <p id="name-help" className="tk-help">Así aparecerá en tus boletos.</p>
+                      )}
                     </div>
                     <div className="tk-field">
-                      <label htmlFor="phone" className="tk-label">Teléfono <span className="tk-help">(opcional)</span></label>
+                      <label htmlFor="phone" className="tk-label">
+                        Teléfono <span className="tk-optional">(opcional)</span>
+                      </label>
                       <input
                         id="phone"
                         type="tel"
                         inputMode="tel"
                         autoComplete="tel"
                         className="tk-input"
+                        placeholder="Ej. 5512345678"
+                        aria-describedby="phone-help"
                         value={phone}
                         onChange={(e) => setPhone(e.target.value.replace(/[^\d+]/g, ''))}
                       />
+                      <p id="phone-help" className="tk-help">Solo por si el organizador necesita avisarte de un cambio.</p>
                     </div>
                   </div>
 
@@ -512,15 +592,21 @@ export default function CheckoutPage() {
                   {wantsInvoice && (
                     <fieldset className="tk-invoice">
                       <legend className="tk-visually-hidden">Datos de facturación</legend>
+                      <p className="tk-help tk-invoice__note">
+                        Escríbelos tal como aparecen en tu constancia de situación fiscal. Estado y colonia se llenan
+                        solos con tu código postal.
+                      </p>
                       <div className="tk-row-2">
                         <div className="tk-field">
                           <label htmlFor="rfc" className="tk-label">RFC</label>
                           <input id="rfc" className="tk-input" value={billing.tax_id} autoComplete="off"
+                            placeholder="Ej. LOGA850101AB1" maxLength={13}
                             onChange={(e) => setBilling({ ...billing, tax_id: e.target.value.toUpperCase() })} />
                         </div>
                         <div className="tk-field">
                           <label htmlFor="cp" className="tk-label">Código postal</label>
                           <input id="cp" className="tk-input" inputMode="numeric" maxLength={5} autoComplete="postal-code"
+                            placeholder="Ej. 06700"
                             value={billing.postal_code} aria-busy={loadingCP}
                             onChange={(e) => handlePostalCodeChange(e.target.value.replace(/\D/g, ''))} />
                         </div>
@@ -528,31 +614,35 @@ export default function CheckoutPage() {
                       <div className="tk-field">
                         <label htmlFor="legal" className="tk-label">Razón social</label>
                         <input id="legal" className="tk-input" value={billing.legal_name} autoComplete="organization"
+                          placeholder="Ej. Ana López García"
                           onChange={(e) => setBilling({ ...billing, legal_name: e.target.value })} />
                       </div>
                       <div className="tk-row-2">
                         <div className="tk-field">
-                          <label htmlFor="state" className="tk-label">Estado</label>
+                          <label htmlFor="state" className="tk-label">Estado <span className="tk-optional">(opcional)</span></label>
                           <input id="state" className="tk-input" value={billing.state} autoComplete="address-level1"
                             onChange={(e) => setBilling({ ...billing, state: e.target.value })} />
                         </div>
                         <div className="tk-field">
-                          <label htmlFor="colonia" className="tk-label">Colonia</label>
-                          {colonias.length > 1 ? (
-                            <select id="colonia" className="tk-input" value={billing.neighborhood}
-                              onChange={(e) => setBilling({ ...billing, neighborhood: e.target.value })}>
-                              <option value="">Elige tu colonia</option>
-                              {colonias.map((c) => <option key={c}>{c}</option>)}
-                            </select>
-                          ) : (
-                            <input id="colonia" className="tk-input" value={billing.neighborhood}
-                              onChange={(e) => setBilling({ ...billing, neighborhood: e.target.value })} />
+                          <label htmlFor="colonia" className="tk-label">Colonia <span className="tk-optional">(opcional)</span></label>
+                          {/* Lista de sugerencias, no un select: si su colonia no
+                              aparece, la escribe tal cual. */}
+                          <input id="colonia" className="tk-input" value={billing.neighborhood}
+                            list={colonias.length > 1 ? 'colonias-sugeridas' : undefined}
+                            placeholder={colonias.length > 1 ? 'Escribe o elige tu colonia' : 'Ej. Roma Norte'}
+                            autoComplete="address-level3"
+                            onChange={(e) => setBilling({ ...billing, neighborhood: e.target.value })} />
+                          {colonias.length > 1 && (
+                            <datalist id="colonias-sugeridas">
+                              {colonias.map((c) => <option key={c} value={c} />)}
+                            </datalist>
                           )}
                         </div>
                       </div>
                       <div className="tk-field">
                         <label htmlFor="address" className="tk-label">Calle y número</label>
                         <input id="address" className="tk-input" value={billing.address} autoComplete="street-address"
+                          placeholder="Ej. Av. Insurgentes Sur 123, int. 4"
                           onChange={(e) => setBilling({ ...billing, address: e.target.value })} />
                       </div>
                     </fieldset>
@@ -561,8 +651,12 @@ export default function CheckoutPage() {
                   {error && <div className="tk-alert tk-alert--danger" role="alert">{error}</div>}
 
                   <button type="submit" className="tk-btn tk-btn--primary tk-btn--block" disabled={busy}>
-                    {busy ? 'Apartando boletos…' : 'Continuar al pago'}
+                    {busy ? 'Apartando boletos…' : 'Apartar boletos y pagar'}
                   </button>
+                  <p className="tk-help">
+                    Al continuar te apartamos los boletos unos minutos para que nadie más los compre mientras pagas.
+                    Verás el tiempo que te queda junto a tu pedido.
+                  </p>
                 </form>
               )}
 
@@ -578,7 +672,7 @@ export default function CheckoutPage() {
                           className="tk-btn tk-btn--primary"
                           onClick={() => (reservationId ? preparePayment(reservationId, appliedCode) : setStep('details'))}
                         >
-                          Reintentar
+                          Intentar de nuevo
                         </button>
                         <button type="button" className="tk-btn tk-btn--ghost" onClick={() => { setError(null); setStep('details') }}>
                           Revisar mis datos
@@ -588,7 +682,7 @@ export default function CheckoutPage() {
                   ) : (
                     <div className="tk-preparing">
                       <Spinner size={36} />
-                      <p>Preparando tu pago…</p>
+                      <p role="status">Preparando tu pago…</p>
                     </div>
                   )}
                 </div>
@@ -613,16 +707,30 @@ export default function CheckoutPage() {
                     },
                   }}
                 >
-                  <StripePaymentForm totalLabel={formatMoney(finalCents, currency)} onBusyChange={setPaying} />
+                  <StripePaymentForm
+                    totalLabel={formatMoney(finalCents, currency)}
+                    email={email.trim()}
+                    onBusyChange={setPaying}
+                  />
                 </Elements>
               )}
               {step === 'pay' && (!clientSecret || !stripePromise) && (
                 <div className="tk-panel">
-                  <div className="tk-alert tk-alert--danger" role="alert">
-                    {stripeConfigError
-                      ? 'No pudimos cargar el formulario de pago. Recarga la página para intentar de nuevo.'
-                      : 'Cargando el formulario de pago…'}
-                  </div>
+                  {stripeConfigError ? (
+                    <>
+                      <div className="tk-alert tk-alert--danger" role="alert">
+                        No pudimos cargar el formulario de pago. Recarga la página para intentar de nuevo.
+                      </div>
+                      <button type="button" className="tk-btn tk-btn--primary" onClick={() => window.location.reload()}>
+                        Recargar página
+                      </button>
+                    </>
+                  ) : (
+                    <div className="tk-pay-loading" role="status">
+                      <Spinner size={24} />
+                      <span>Cargando el formulario de pago…</span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

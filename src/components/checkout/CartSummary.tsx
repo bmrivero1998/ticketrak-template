@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useCart, unitPriceOf } from '@/context/CartContext'
 import { formatMoney, pluralTickets } from '@/lib/format'
 import type { CouponPreviewResponse } from '@/types'
-import { parseServerDate } from '@/lib/checkout'
+import { holdSentence, parseServerDate } from '@/lib/checkout'
 
 /**
  * Resumen del pedido con forma de talón de boleto: datos del evento arriba,
@@ -57,13 +57,14 @@ export function CartSummary({
           <img className="tk-stub__poster" src={event.event_poster} alt="" width={64} height={80} />
         )}
         <div className="tk-stub__event">
+          <p className="tk-stub__kicker">Tu pedido</p>
           <h2 id="stub-title" className="tk-stub__name">{event?.event_name || 'Tu pedido'}</h2>
           <p className="tk-stub__count">{pluralTickets(totalItems)}</p>
         </div>
       </div>
 
       {items.length === 0 ? (
-        <p className="tk-stub__empty">Todavía no elegiste boletos.</p>
+        <p className="tk-stub__empty">Todavía no elegiste boletos. Vuelve al evento para elegirlos.</p>
       ) : (
         <ul className="tk-stub__lines">
           {items.map((item) => {
@@ -89,7 +90,8 @@ export function CartSummary({
                     type="button"
                     className="tk-stub__remove"
                     onClick={() => removeItem(item.tier.id)}
-                    aria-label={`Quitar ${item.tier.name}`}
+                    aria-label={`Quitar ${item.tier.name} del pedido`}
+                    title="Quitar del pedido"
                   >
                     ×
                   </button>
@@ -105,7 +107,9 @@ export function CartSummary({
       <div className="tk-stub__bottom">
         {couponEnabled && totalCents > 0 && (
           <form className="tk-stub__coupon" onSubmit={submitCoupon}>
-            <label htmlFor="coupon" className="tk-label">Código de descuento</label>
+            <label htmlFor="coupon" className="tk-label">
+              ¿Tienes un código de descuento? <span className="tk-optional">(opcional)</span>
+            </label>
             <div className="tk-stub__coupon-row">
               <input
                 id="coupon"
@@ -114,11 +118,12 @@ export function CartSummary({
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
                 autoComplete="off"
                 spellCheck={false}
+                placeholder="Ej. AMIGOS10"
                 disabled={couponBusy}
                 aria-describedby="coupon-status"
               />
               <button type="submit" className="tk-btn tk-btn--ghost" disabled={couponBusy || !code.trim()}>
-                {couponBusy ? 'Validando…' : 'Aplicar'}
+                {couponBusy ? 'Revisando…' : 'Aplicar código'}
               </button>
             </div>
             <p id="coupon-status" className="tk-help" aria-live="polite">
@@ -134,16 +139,20 @@ export function CartSummary({
         <dl className="tk-stub__totals">
           {discountCents > 0 && (
             <>
-              <dt>Subtotal</dt>
+              <dt>Boletos</dt>
               <dd className="tk-num">{formatMoney(totalCents, currency)}</dd>
               <dt>Descuento</dt>
               <dd className="tk-num tk-stub__discount">−{formatMoney(discountCents, currency)}</dd>
             </>
           )}
-          <dt className="tk-stub__total-label">Total</dt>
+          <dt className="tk-stub__total-label">Total a pagar</dt>
           <dd className="tk-stub__total tk-num">{finalCents === 0 ? 'Gratis' : formatMoney(finalCents, currency)}</dd>
         </dl>
-        <p className="tk-help">Incluye impuestos y cargos por servicio.</p>
+        {finalCents > 0 && (
+          <p className="tk-help">
+            Este es el total final: ya incluye impuestos y cargos por servicio. No se cobra nada extra al pagar.
+          </p>
+        )}
 
         {expiresAt && <HoldCountdown expiresAt={expiresAt} onExpire={onExpire} />}
       </div>
@@ -176,14 +185,19 @@ function HoldCountdown({ expiresAt, onExpire }: { expiresAt: string; onExpire: (
   const mm = String(Math.floor(left / 60)).padStart(2, '0')
   const ss = String(left % 60).padStart(2, '0')
   const urgent = left <= 120
+  // La frase cambia una vez por minuto: es lo que se anuncia al lector de pantalla.
+  const sentence = holdSentence(left)
 
   return (
     <div className={`tk-hold ${urgent ? 'tk-hold--urgent' : ''}`}>
-      <span>Tus boletos están apartados por</span>
-      {/* Solo se anuncia al lector de pantalla cuando queda poco, no cada segundo. */}
-      <strong className="tk-num" aria-live={urgent && left % 30 === 0 ? 'assertive' : 'off'}>
-        {mm}:{ss}
-      </strong>
+      <div className="tk-hold__row">
+        <strong className="tk-hold__sentence" aria-live="polite">{sentence}</strong>
+        <span className="tk-hold__clock tk-num" aria-hidden="true">{mm}:{ss}</span>
+      </div>
+      <p className="tk-hold__help">
+        Apartamos tus boletos para que nadie más los compre. Si no terminas a tiempo, vuelven a la venta y puedes
+        apartarlos de nuevo.
+      </p>
     </div>
   )
 }

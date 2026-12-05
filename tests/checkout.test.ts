@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { reservationMatchesCart, parseServerDate } from '@/lib/checkout'
+import { reservationMatchesCart, parseServerDate, holdSentence } from '@/lib/checkout'
 import { formatMoney, formatDate, pluralTickets } from '@/lib/format'
 import { extractErrorMessage } from '@/services/api'
 import { unitPriceOf } from '@/context/CartContext'
@@ -97,5 +97,19 @@ describe('pase de la sala de espera', () => {
     expect(readQueuePass('ev2')).toBeNull()
     saveQueuePass('ev3', 'old', 1_000) // menos que el margen de 5 s → ya vencido
     expect(readQueuePass('ev3')).toBeNull()
+  })
+})
+
+describe('holdSentence', () => {
+  it('redondea los minutos hacia arriba', () => {
+    expect(holdSentence(12 * 60 + 30)).toBe('Tienes 13 minutos para pagar.')
+    expect(holdSentence(13 * 60)).toBe('Tienes 13 minutos para pagar.')
+  })
+  it('singular con 1 minuto', () => {
+    expect(holdSentence(60)).toBe('Tienes 1 minuto para pagar.')
+  })
+  it('menos de un minuto y tiempo agotado', () => {
+    expect(holdSentence(59)).toBe('Te queda menos de 1 minuto para pagar.')
+    expect(holdSentence(0)).toBe('Se acabó el tiempo para pagar.')
   })
 })

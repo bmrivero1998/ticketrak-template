@@ -122,7 +122,7 @@ export default function DonatePage() {
           text-decoration: none;
           border-radius: 40px;
           font-weight: 600;
-          transition: all 0.2s ease;
+          transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
         }
 
         .back-button:hover {

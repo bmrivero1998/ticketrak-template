@@ -11,11 +11,10 @@ import { useCart } from '@/context/CartContext'
 import { capturePayPalOrder } from '@/services/api'
 import { BiCheckCircle } from 'react-icons/bi'
 import { FaClock } from 'react-icons/fa'
-import { IoCloseCircle } from 'react-icons/io5' // Para XCircle
-import { PiTicketLight } from 'react-icons/pi' // Para Ticket
-import { LiaHandsHelpingSolid } from 'react-icons/lia' // Para HeartHandshake
-import { HiOutlineArrowLeft } from 'react-icons/hi' // Para ArrowLeft
-import { GiSparkles } from 'react-icons/gi'
+import { IoCloseCircle } from 'react-icons/io5'
+import { LiaHandsHelpingSolid } from 'react-icons/lia'
+import { Spinner } from '@/components/ui/Spinner'
+import '@/styles/account.css'
 
 type PaymentStatus = 'success' | 'processing' | 'error' | 'loading'
 
@@ -45,7 +44,7 @@ export default function SuccessPage() {
       if (location.state?.sessionToken) {
         setStatus('success')
         setMessage(
-          'Tus boletos fueron generados correctamente y enviados a tu correo.'
+          'Tus boletos ya están listos y te los enviamos por correo.'
         )
         clearCorrectEvent()
         return
@@ -75,7 +74,7 @@ export default function SuccessPage() {
         if (!projectUuid) {
           setStatus('error')
           setMessage(
-            'No pudimos confirmar tu pago con PayPal. Contáctanos si el cargo se realizó.'
+            'No pudimos confirmar tu pago con PayPal. Si ves el cobro en tu cuenta, no pagues de nuevo: escríbele al organizador del evento.'
           )
           return
         }
@@ -93,7 +92,7 @@ export default function SuccessPage() {
           setStatus('error')
           setMessage(
             err?.message ||
-              'No pudimos capturar tu pago con PayPal. Contáctanos si el cargo se realizó.'
+              'No pudimos confirmar tu pago con PayPal. Si ves el cobro en tu cuenta, no pagues de nuevo: escríbele al organizador del evento.'
           )
         }
         return
@@ -123,7 +122,7 @@ export default function SuccessPage() {
           default:
             setStatus('error')
             setMessage(
-              'No pudimos procesar el pago. No te preocupes, puedes intentarlo nuevamente.'
+              'No se hizo ningún cobro. Puedes intentarlo de nuevo.'
             )
             break
         }
@@ -146,7 +145,7 @@ export default function SuccessPage() {
           default:
             setStatus('error')
             setMessage(
-              'No pudimos procesar el pago. No te preocupes, puedes intentarlo nuevamente.'
+              'No se hizo ningún cobro. Puedes intentarlo de nuevo.'
             )
             break
         }
@@ -178,7 +177,7 @@ export default function SuccessPage() {
         case 'failed':
           setStatus('error')
           setMessage(
-            'No pudimos procesar el pago. No te preocupes, puedes intentarlo nuevamente.'
+            'No se hizo ningún cobro. Puedes intentarlo de nuevo.'
           )
           break
 
@@ -193,362 +192,111 @@ export default function SuccessPage() {
 
   if (status === 'loading') {
     return (
-      <div className="success-page">
-        <div className="success-card loading-card">
-          <div className="loader-ring"></div>
-          <h2>Verificando pago...</h2>
-          <p>Estamos validando tu transacción.</p>
+      <div className="tk-result">
+        <div className="tk-result__card" role="status" aria-live="polite">
+          <div className="tk-result__icon tk-result__icon--processing" aria-hidden="true">
+            <Spinner size={40} />
+          </div>
+          <h1 className="tk-result__title">Revisando tu pago…</h1>
+          <p className="tk-result__msg">Esto toma unos segundos. No cierres esta página.</p>
         </div>
       </div>
     )
   }
 
   const statusConfig = {
-    success: {
-      icon: <BiCheckCircle size={72} />,
-      title: '¡Pago Exitoso!',
-      color: 'success',
-    },
-    processing: {
-      icon: <FaClock size={72} />,
-      title: 'Pago en Proceso',
-      color: 'processing',
-    },
-    error: {
-      icon: <IoCloseCircle size={72} />,
-      title: 'No se pudo completar el pago',
-      color: 'error',
-    },
+    success: { icon: <BiCheckCircle size={56} />, title: '¡Listo! Tu compra está confirmada' },
+    processing: { icon: <FaClock size={48} />, title: 'Estamos confirmando tu pago' },
+    error: { icon: <IoCloseCircle size={56} />, title: 'No se completó el pago' },
   }
 
   const current = statusConfig[status]
 
   return (
-    <div className="success-page">
-      <div className={`success-card ${current.color}`}>
-        <div className="card-glow"></div>
-
-        <div className={`status-icon ${current.color}`}>
+    <div className="tk-result">
+      <div className="tk-result__card">
+        <div className={`tk-result__icon tk-result__icon--${status}`} aria-hidden="true">
           {current.icon}
         </div>
 
-        <h1>{current.title}</h1>
-
-        <p className="message">{message}</p>
+        <div role={status === 'error' ? 'alert' : 'status'}>
+          <h1 className="tk-result__title">{current.title}</h1>
+          <p className="tk-result__msg" style={{ marginTop: 'var(--sp-3)' }}>{message}</p>
+        </div>
 
         {status === 'success' && (
-          <>
-            <div className="success-box">
-              <div className="success-box-icon">
-                <PiTicketLight size={18} />
-              </div>
-              <div>
-                <strong>Boletos enviados</strong>
-                <p>
-                  Revisa tu correo electrónico y también tu carpeta de spam.
-                </p>
-              </div>
-            </div>
-
-            <div className="success-box">
-              <div className="success-box-icon">
-                <GiSparkles size={18} />
-              </div>
-              <div>
-                <strong>Sin cargos ocultos</strong>
-                <p>
-                  En Ticketrak el precio del boleto es limpio:
-                  lo que ves es lo que pagas.
-                </p>
-              </div>
-            </div>
-
-            <div className="donation-card">
-              <div className="donation-header">
-                <LiaHandsHelpingSolid size={22} />
-                <strong>Apoya a Ticketrak</strong>
-              </div>
-              <p>
-                Creamos una ticketera sin fees abusivos,
-                transparente y enfocada en artistas,
-                organizadores y fans.
-              </p>
-              <p className="donation-small">
-                Si quieres ayudarnos a seguir creciendo,
-                puedes dejarnos una donación ❤️
-              </p>
-              <div className="donation-embed">
-                <stripe-buy-button
-                  buy-button-id="buy_btn_1TbZKyLlq8dRY3gU2SQwffSZ"
-                  publishable-key="pk_live_51Rjrm1Llq8dRY3gU3hr6InTOsEvhoKdySXQp5Mx1duUZBRoFK9DkhTw1OGQTTIaNi0rYsvtUkhunpU4QVKypQu1v00uCU3SVUV"
-                ></stripe-buy-button>
-              </div>
-            </div>
-          </>
+          <section className="tk-result__section" aria-labelledby="next-title">
+            <h2 id="next-title">¿Qué sigue?</h2>
+            <ol className="tk-next">
+              <li>
+                <strong>Revisa tu correo.</strong> Te llega un mensaje con tus boletos y su código QR en unos minutos.
+                Si no lo ves, busca en spam o promociones.
+              </li>
+              <li>
+                <strong>También están en Mis boletos.</strong> Entra con el mismo correo; te mandamos un código para
+                que no necesites contraseña.
+              </li>
+              <li>
+                <strong>El día del evento</strong> muestra el código QR en la entrada, desde tu celular o impreso.
+              </li>
+            </ol>
+          </section>
         )}
 
         {status === 'processing' && (
-          <div className="info-banner">
-            Si el cobro ya apareció en tu banco,
-            solo espera unos minutos más.
-          </div>
+          <section className="tk-result__section" aria-labelledby="next-title">
+            <h2 id="next-title">¿Qué sigue?</h2>
+            <ol className="tk-next">
+              <li>Tu banco o medio de pago todavía está confirmando el cobro. Puede tardar unos minutos.</li>
+              <li>En cuanto se confirme, te enviamos tus boletos por correo. No necesitas pagar otra vez.</li>
+              <li>Si en unas horas no te llegan, revisa <strong>Mis boletos</strong> o escríbele al organizador.</li>
+            </ol>
+          </section>
         )}
 
         {status === 'error' && (
-          <div className="info-banner error-banner">
-            Tu banco no realizó el cargo o el método
-            de pago fue rechazado.
-          </div>
+          <section className="tk-result__section" aria-labelledby="next-title">
+            <h2 id="next-title">¿Qué puedes hacer?</h2>
+            <ol className="tk-next">
+              <li>Lo más común es que el banco haya rechazado la tarjeta o que el pago se cancelara. Tus boletos siguen en tu carrito.</li>
+              <li>Revisa los datos de tu tarjeta o prueba con otra, y vuelve a intentarlo.</li>
+              <li>Si ves un cobro en tu banco, no pagues de nuevo: escríbele al organizador del evento.</li>
+            </ol>
+          </section>
         )}
 
-        <div className="actions">
-          <Link to="/" className={`main-button ${current.color}`}>
-            <HiOutlineArrowLeft size={18} />
-            Volver al inicio
-          </Link>
+        <div className="tk-result__actions">
+          {status === 'error' ? (
+            <>
+              <Link to="/checkout" className="tk-btn tk-btn--primary">Intentar pagar de nuevo</Link>
+              <Link to="/" className="tk-btn tk-btn--ghost">Ver eventos</Link>
+            </>
+          ) : (
+            <>
+              <Link to="/auth" className="tk-btn tk-btn--primary">Ver mis boletos</Link>
+              <Link to="/" className="tk-btn tk-btn--ghost">Ver más eventos</Link>
+            </>
+          )}
         </div>
+
+        {status === 'success' && (
+          <section className="tk-result__donate" aria-labelledby="donate-title">
+            <h2 id="donate-title">
+              <LiaHandsHelpingSolid size={20} aria-hidden="true" /> Apoya a Ticketrak <span className="tk-optional">(opcional)</span>
+            </h2>
+            <p>
+              En Ticketrak el precio del boleto es limpio: lo que ves es lo que pagas. Si quieres ayudarnos a seguir
+              así, puedes dejarnos un donativo.
+            </p>
+            <div className="tk-result__embed">
+              <stripe-buy-button
+                buy-button-id="buy_btn_1TbZKyLlq8dRY3gU2SQwffSZ"
+                publishable-key="pk_live_51Rjrm1Llq8dRY3gU3hr6InTOsEvhoKdySXQp5Mx1duUZBRoFK9DkhTw1OGQTTIaNi0rYsvtUkhunpU4QVKypQu1v00uCU3SVUV"
+              ></stripe-buy-button>
+            </div>
+          </section>
+        )}
       </div>
-
-      <style>{`
-        .success-page {
-          min-height: 100vh;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 32px 16px;
-          background:
-            radial-gradient(circle at top, var(--accent-soft), transparent 35%),
-            var(--bg);
-        }
-
-        .success-card {
-          position: relative;
-          width: 100%;
-          max-width: 720px;
-          background: var(--surface-1);
-          border-radius: 28px;
-          padding: 40px 32px;
-          box-shadow:
-            0 10px 40px color-mix(in oklab, var(--bg) 60%, transparent),
-            0 2px 8px color-mix(in oklab, var(--bg) 60%, transparent);
-          overflow: hidden;
-        }
-
-        .card-glow {
-          position: absolute;
-          inset: 0;
-          pointer-events: none;
-          background:
-            radial-gradient(circle at top right, var(--accent-soft), transparent 30%);
-        }
-
-        .status-icon {
-          width: 110px;
-          height: 110px;
-          border-radius: 50%;
-          margin: 0 auto 24px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-
-        .status-icon.success {
-          background: var(--ok-soft);
-          color: var(--ok);
-        }
-
-        .status-icon.processing {
-          background: var(--warn-soft);
-          color: var(--warn);
-        }
-
-        .status-icon.error {
-          background: var(--danger-soft);
-          color: var(--danger);
-        }
-
-        h1 {
-          text-align: center;
-          font-size: 2rem;
-          font-weight: 800;
-          margin-bottom: 12px;
-          color: var(--text);
-        }
-
-        .message {
-          text-align: center;
-          color: var(--text-muted);
-          font-size: 1rem;
-          line-height: 1.7;
-          max-width: 520px;
-          margin: 0 auto 28px;
-        }
-
-        .success-box {
-          display: flex;
-          gap: 14px;
-          align-items: flex-start;
-          padding: 16px;
-          border-radius: 16px;
-          background: var(--surface-2);
-          border: 1px solid var(--line);
-          margin-bottom: 14px;
-        }
-
-        .success-box-icon {
-          width: 38px;
-          height: 38px;
-          border-radius: 12px;
-          background: var(--accent-soft);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: var(--accent-ink);
-          flex-shrink: 0;
-        }
-
-        .success-box strong {
-          display: block;
-          margin-bottom: 4px;
-          color: var(--text);
-        }
-
-        .success-box p {
-          margin: 0;
-          color: var(--text-muted);
-          font-size: 0.92rem;
-          line-height: 1.5;
-        }
-
-        .donation-card {
-          margin-top: 28px;
-          padding: 24px;
-          border-radius: 24px;
-          background:
-            linear-gradient(
-              135deg,
-              var(--accent-soft),
-              var(--accent-soft)
-            );
-          border: 1px solid var(--accent-soft);
-        }
-
-        .donation-header {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          font-size: 1.1rem;
-          margin-bottom: 14px;
-          color: var(--text);
-        }
-
-        .donation-card p {
-          color: var(--text-muted);
-          line-height: 1.7;
-          margin-bottom: 12px;
-        }
-
-        .donation-small {
-          font-size: 0.92rem;
-          color: var(--text-muted);
-        }
-
-        .donation-embed {
-          margin-top: 20px;
-          display: flex;
-          justify-content: center;
-        }
-
-        .info-banner {
-          margin-top: 24px;
-          padding: 14px 18px;
-          border-radius: 14px;
-          background: var(--warn-soft);
-          color: var(--warn);
-          text-align: center;
-          font-weight: 500;
-        }
-
-        .error-banner {
-          background: var(--danger-soft);
-          color: var(--danger);
-        }
-
-        .actions {
-          display: flex;
-          justify-content: center;
-          margin-top: 32px;
-        }
-
-        .main-button {
-          height: 52px;
-          padding: 0 24px;
-          border-radius: 14px;
-          display: inline-flex;
-          align-items: center;
-          gap: 10px;
-          text-decoration: none;
-          font-weight: 700;
-          transition: all 0.2s ease;
-        }
-
-        .main-button.success {
-          background: var(--ok);
-          color: white;
-        }
-
-        .main-button.processing {
-          background: var(--warn);
-          color: white;
-        }
-
-        .main-button.error {
-          background: var(--danger);
-          color: white;
-        }
-
-        .main-button:hover {
-          transform: translateY(-2px);
-          opacity: 0.95;
-        }
-
-        .loading-card {
-          text-align: center;
-          padding: 60px 32px;
-        }
-
-        .loader-ring {
-          width: 54px;
-          height: 54px;
-          border-radius: 50%;
-          border: 4px solid var(--line);
-          border-top-color: var(--accent-ink);
-          margin: 0 auto 20px;
-          animation: spin 0.9s linear infinite;
-        }
-
-        @keyframes spin {
-          to {
-            transform: rotate(360deg);
-          }
-        }
-
-        @media (max-width: 768px) {
-          .success-card {
-            padding: 28px 20px;
-            border-radius: 24px;
-          }
-
-          h1 {
-            font-size: 1.6rem;
-          }
-
-          .status-icon {
-            width: 90px;
-            height: 90px;
-          }
-        }
-      `}</style>
     </div>
   )
 }

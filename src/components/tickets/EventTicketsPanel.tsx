@@ -3,6 +3,8 @@ import { useDialog } from '@/hooks/useDialog'
 import { formatMoney } from '@/lib/format'
 import { isTicketUsable } from '@/types'
 
+const priceLabel = (t: any): string => (t.tier_type === 'FREE' || !t.amount_paid ? 'Gratis' : formatMoney(t.amount_paid))
+
 export function EventTicketsPanel({ event, onClose, onSelectTicket }: any) {
   const dialogRef = useDialog(Boolean(event), onClose)
   if (!event) return null
@@ -13,95 +15,71 @@ export function EventTicketsPanel({ event, onClose, onSelectTicket }: any) {
   const used = event.tickets.filter((t: any) => t.status === 'USED')
   const voided = event.tickets.filter((t: any) => !isTicketUsable(t.status) && t.status !== 'USED')
 
-  
-const transformTierCost = (cost: number): string => (cost === 0 ? 'Gratis' : formatMoney(cost))
-
-  const renderGroup = (title: string, list: any[], variant: string) => {
+  const renderGroup = (id: string, title: string, help: string, list: any[], action: string) => {
     if (!list.length) return null
-
     return (
-      <div className="mb-4">
-        <h6 className={`text-${variant} fw-bold mb-2`}>
+      <section className="tk-tickets__group" aria-labelledby={id}>
+        <h3 id={id}>
           {title} ({list.length})
-        </h6>
-
-        <div className="d-flex flex-column gap-2">
+        </h3>
+        <p className="tk-help">{help}</p>
+        <ul className="tk-tickets__list">
           {list.map((t: any) => (
-            <button
-              key={t.ticket_id}
-              className="btn btn-outline-light rounded-pill text-start d-flex justify-content-between align-items-center"
-              onClick={() => onSelectTicket(t)}
-            >
-              <span>🎟️ {t.tier_name}</span>
-
-              {/* 💡 Info real */}
-              <small className="opacity-50">
-                {t.tier_type === 'FREE' ? 'Gratis' : transformTierCost(t.amount_paid)}
-              </small>
-            </button>
+            <li key={t.ticket_id}>
+              <button type="button" className="tk-ticket-btn" onClick={() => onSelectTicket(t)}>
+                <span>
+                  {t.tier_name}
+                  <small className="tk-num">{priceLabel(t)}</small>
+                </span>
+                <span className="tk-ticket-btn__go">{action}</span>
+              </button>
+            </li>
           ))}
-        </div>
-      </div>
+        </ul>
+      </section>
     )
   }
 
   return (
-    <div className="panel-backdrop">
-      <div className="panel" ref={dialogRef} role="dialog" aria-modal="true" aria-label={event ? `Boletos de ${event.event_name}` : "Boletos"}>
-
-        {/* HEADER */}
-        <div className="d-flex justify-content-between align-items-start mb-3">
+    <div className="tk-overlay tk-overlay--side" onClick={onClose}>
+      <div
+        className="tk-dialog tk-dialog--side"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="event-tickets-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="tk-dialog__head">
           <div>
-            <h4 className="fw-bold mb-1">{event.event_name}</h4>
-            <small className="text-muted">
-              {formatDateShort(event.event_date)} • {event.venue_name}
-            </small>
+            <h2 id="event-tickets-title" className="tk-dialog__title">{event.event_name}</h2>
+            <p className="tk-dialog__sub">
+              {[formatDateShort(event.event_date), event.venue_name].filter(Boolean).join(' · ')}
+            </p>
           </div>
-
-          <button onClick={onClose} className="btn-close btn-close-white" aria-label="Cerrar" />
+          <button type="button" onClick={onClose} className="tk-close" aria-label="Cerrar">
+            ×
+          </button>
         </div>
 
-        {/* IMAGEN */}
-        <img
-          src={event.poster_image_url}
-          alt={`Póster de ${event.event_name}`}
-          className="w-100 rounded mb-4"
-          style={{ maxHeight: 180, objectFit: 'cover' }}
-        />
+        {event.poster_image_url && <img src={event.poster_image_url} alt="" className="tk-tickets__poster" />}
 
-        {/* GRUPOS */}
-        {renderGroup('Activos', active, 'success')}
-        {renderGroup('Usados', used, 'secondary')}
-        {renderGroup('Sin validez', voided, 'danger')}
-
+        {renderGroup(
+          'grp-active',
+          'Listos para usar',
+          'Toca un boleto para ver su código QR, guardarlo o pedir un reembolso.',
+          active,
+          'Ver boleto',
+        )}
+        {renderGroup('grp-used', 'Ya usados', 'Estos boletos ya se registraron en la entrada.', used, 'Ver')}
+        {renderGroup(
+          'grp-void',
+          'Sin validez',
+          'Estos boletos se reembolsaron o se cancelaron. Ya no sirven para entrar.',
+          voided,
+          'Ver',
+        )}
       </div>
-
-      <style>{`
-        .panel-backdrop {
-          position: fixed;
-          inset: 0;
-          background: rgba(0,0,0,0.85);
-          display: flex;
-          justify-content: flex-end;
-          z-index: 2000;
-        }
-
-        .panel {
-          width: 420px;
-          max-width: 100%;
-          height: 100%;
-          background: var(--surface-1);
-          padding: 20px;
-          overflow-y: auto;
-          animation: slideIn 0.25s ease;
-          border-left: 1px solid rgba(255,255,255,0.1);
-        }
-
-        @keyframes slideIn {
-          from { transform: translateX(100%); }
-          to { transform: translateX(0); }
-        }
-      `}</style>
     </div>
   )
 }

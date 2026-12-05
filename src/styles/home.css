@@ -14,7 +14,8 @@
 }
 .tk-home__title { font-size: var(--fs-2xl); margin: 0; max-width: 16ch; }
 
-.tk-home__filters { display: grid; gap: var(--sp-2); grid-template-columns: minmax(0, 1fr); }
+.tk-home__filters { display: grid; gap: var(--sp-2) var(--sp-3); grid-template-columns: minmax(0, 1fr); }
+.tk-home__field { display: grid; gap: var(--sp-2); min-width: 0; }
 @media (min-width: 560px) {
   .tk-home__filters:has(select) { grid-template-columns: minmax(0, 1fr) max-content; }
 }
@@ -82,7 +83,7 @@
 .tk-card__poster img { width: 100%; height: 100%; object-fit: cover; transition: transform 500ms var(--ease-out); }
 .tk-card:hover .tk-card__poster img { transform: scale(1.03); }
 .tk-card:focus-visible { outline: none; }
-.tk-card:focus-visible .tk-card__poster { outline: 2px solid var(--accent-ink); outline-offset: 3px; }
+.tk-card:focus-visible .tk-card__poster { outline: var(--focus-ring); outline-offset: 3px; }
 .tk-card__date { margin: 0; color: var(--accent-ink); font-weight: 700; font-size: var(--fs-xs); }
 .tk-card__name { margin: 0; font-size: var(--fs-lg); }
 .tk-card__artist,

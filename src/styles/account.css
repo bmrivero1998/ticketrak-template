@@ -1,0 +1,157 @@
+/* Cuenta del comprador: entrar con código, Mis boletos, resultado del pago. */
+
+/* ── /auth ────────────────────────────────────────────────── */
+.tk-auth {
+  display: grid; place-items: start center;
+  padding: var(--sp-5) 0 var(--sp-7);
+}
+.tk-auth__card {
+  width: 100%; max-width: 440px;
+  display: grid; gap: var(--sp-5);
+  padding: var(--sp-5);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+}
+.tk-auth__head { display: grid; gap: var(--sp-2); }
+.tk-auth__step { margin: 0; color: var(--accent-ink); font-weight: 700; font-size: var(--fs-sm); }
+.tk-auth__title { margin: 0; font-size: var(--fs-xl); }
+.tk-auth__lead { margin: 0; color: var(--text-muted); }
+.tk-auth__form { display: grid; gap: var(--sp-4); }
+.tk-auth__how { padding-top: var(--sp-4); border-top: 1px solid var(--line); }
+.tk-auth__sent { margin: 0; font-size: var(--fs-sm); color: var(--text-muted); overflow-wrap: anywhere; }
+.tk-auth__sent strong { color: var(--text); }
+.tk-auth__code {
+  font-size: 1.75rem; font-weight: 700;
+  letter-spacing: 0.3em; text-align: center;
+  min-height: 60px;
+}
+.tk-auth__alt { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-2); }
+
+/* ── /vault ───────────────────────────────────────────────── */
+.tk-vault { max-width: 1200px; margin: 0 auto; padding: var(--sp-4) var(--sp-4) var(--sp-7); display: grid; gap: var(--sp-5); }
+.tk-vault__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--sp-3); }
+.tk-vault__title { margin: 0; font-size: var(--fs-2xl); }
+.tk-vault__lead { margin: var(--sp-2) 0 0; color: var(--text-muted); max-width: 60ch; }
+.tk-vault__tabs { border-bottom: 1px solid var(--line); padding-bottom: var(--sp-3); }
+.tk-vault__tools { display: grid; gap: var(--sp-3); }
+@media (min-width: 768px) {
+  .tk-vault__tools { grid-template-columns: minmax(0, 360px) 1fr; align-items: end; }
+  .tk-vault__tools .tk-chips { justify-content: flex-end; }
+}
+.tk-vault__count { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); color: var(--text-muted); font-size: var(--fs-sm); }
+.tk-vault__grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+@media (max-width: 400px) { .tk-vault__grid { grid-template-columns: minmax(0, 1fr); } }
+.tk-vault__hint {
+  display: grid; gap: var(--sp-2);
+  padding: var(--sp-4);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  font-size: var(--fs-sm); color: var(--text-muted);
+}
+.tk-vault__hint h2 { margin: 0; font-size: var(--fs-md); font-stretch: var(--wdth-body); font-weight: 700; color: var(--text); }
+.tk-vault__hint p { margin: 0; }
+.tk-vault-loading { display: grid; justify-items: center; gap: var(--sp-3); padding: var(--sp-7) 0; color: var(--text-muted); }
+
+/* Tarjeta de evento en Mis boletos: toda la tarjeta es un botón. */
+.tk-vcard {
+  width: 100%; height: 100%;
+  display: grid; grid-template-rows: auto 1fr;
+  padding: 0; overflow: hidden;
+  background: var(--surface-1); color: var(--text);
+  border: 1px solid var(--line); border-radius: var(--r-card);
+  font: inherit; text-align: left; cursor: pointer;
+  transition: border-color var(--dur-fast), transform var(--dur-fast) var(--ease-out);
+}
+.tk-vcard:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+.tk-vcard__img { position: relative; height: 160px; background: var(--surface-3); }
+.tk-vcard__img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tk-vcard__img .tk-badge { position: absolute; top: var(--sp-3); left: var(--sp-3); }
+.tk-vcard__body { display: grid; gap: var(--sp-1); align-content: start; padding: var(--sp-4); }
+.tk-vcard__date { margin: 0; color: var(--accent-ink); font-weight: 700; font-size: var(--fs-xs); }
+.tk-vcard__name { margin: 0; font-size: var(--fs-lg); }
+.tk-vcard__venue { margin: 0; color: var(--text-muted); font-size: var(--fs-sm); }
+.tk-vcard__cta {
+  margin-top: var(--sp-3);
+  display: flex; justify-content: space-between; align-items: center;
+  min-height: 44px; padding: 0 var(--sp-4);
+  border: 1px solid var(--line-strong); border-radius: var(--r-control);
+  font-weight: 700; font-size: var(--fs-sm);
+}
+
+/* Panel lateral con los boletos de un evento */
+.tk-tickets__poster { width: 100%; max-height: 180px; object-fit: cover; border-radius: var(--r-control); }
+.tk-tickets__group { display: grid; gap: var(--sp-2); }
+.tk-tickets__group h3 { margin: 0; font-size: var(--fs-md); font-stretch: var(--wdth-body); font-weight: 700; }
+.tk-tickets__group p { margin: 0; }
+.tk-tickets__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.tk-ticket-btn {
+  width: 100%;
+  display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3);
+  min-height: 56px; padding: var(--sp-2) var(--sp-4);
+  background: var(--surface-1); color: var(--text);
+  border: 1px solid var(--line-strong); border-radius: var(--r-control);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.tk-ticket-btn:hover { background: var(--surface-3); }
+.tk-ticket-btn small { display: block; color: var(--text-muted); font-size: var(--fs-xs); }
+.tk-ticket-btn__go { color: var(--accent-ink); font-weight: 700; font-size: var(--fs-sm); white-space: nowrap; }
+
+/* ── Boleto abierto (QR) ──────────────────────────────────── */
+.tk-ticket-modal { max-width: 420px; padding: var(--sp-4); }
+.tk-ticket-modal__close { justify-self: end; }
+.tk-ticket-paper {
+  /* El boleto es "papel": fondo claro para que el QR se lea bien con cualquier marca. */
+  background: var(--paper);
+  color: var(--paper-ink);
+  border-radius: var(--r-card);
+  overflow: hidden;
+}
+.tk-ticket-paper__main { padding: var(--sp-4); }
+.tk-ticket-paper__stub {
+  display: flex; justify-content: space-between; align-items: flex-end; gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--paper-2);
+  border-top: 2px dashed var(--paper-line);
+  font-size: var(--fs-xs);
+  color: var(--paper-muted);
+}
+.tk-ticket-paper__stub strong { display: block; color: var(--paper-ink); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.tk-ticket-actions { display: grid; gap: var(--sp-3); }
+.tk-ticket-actions__row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
+.tk-ticket-actions .tk-btn { white-space: normal; text-align: center; line-height: 1.2; }
+.tk-ticket-note { display: grid; gap: var(--sp-2); }
+.tk-ticket-note p { margin: 0; }
+
+/* ── Resultado del pago ───────────────────────────────────── */
+.tk-result { max-width: 640px; margin: 0 auto; padding: var(--sp-5) 0 var(--sp-7); }
+.tk-result__card {
+  display: grid; gap: var(--sp-5);
+  padding: var(--sp-6) var(--sp-5);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+}
+.tk-result__icon {
+  justify-self: center;
+  width: 88px; height: 88px;
+  display: grid; place-items: center;
+  border-radius: var(--r-pill);
+}
+.tk-result__icon--success { background: var(--ok-soft); color: var(--ok); }
+.tk-result__icon--processing { background: var(--warn-soft); color: var(--warn); }
+.tk-result__icon--error { background: var(--danger-soft); color: var(--danger); }
+.tk-result__title { margin: 0; text-align: center; font-size: var(--fs-xl); }
+.tk-result__msg { margin: 0 auto; max-width: 52ch; text-align: center; color: var(--text-muted); }
+.tk-result__section { display: grid; gap: var(--sp-3); padding: var(--sp-4); background: var(--surface-2); border-radius: var(--r-control); }
+.tk-result__section h2 { margin: 0; font-size: var(--fs-md); font-stretch: var(--wdth-body); font-weight: 700; }
+.tk-result__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-3); }
+.tk-result__actions .tk-btn { flex: 1 1 200px; }
+.tk-result__donate { display: grid; gap: var(--sp-2); padding-top: var(--sp-4); border-top: 1px solid var(--line); color: var(--text-muted); font-size: var(--fs-sm); }
+.tk-result__donate h2 { margin: 0; font-size: var(--fs-md); font-stretch: var(--wdth-body); font-weight: 700; color: var(--text); }
+.tk-result__donate p { margin: 0; }
+.tk-result__embed { display: flex; justify-content: center; margin-top: var(--sp-2); max-width: 100%; overflow: hidden; }
+@media (max-width: 480px) {
+  .tk-result__card { padding: var(--sp-5) var(--sp-4); }
+}

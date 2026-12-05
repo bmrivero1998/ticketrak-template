@@ -132,29 +132,29 @@ export function VendorChatModal({ isOpen, onClose, chatUuid, vendorEmail }: Prop
           padding: 16px 18px; border-bottom: 1px solid rgba(255,255,255,0.08);
           display: flex; align-items: center; justify-content: space-between;
         }
-        .chat-header h3 { margin: 0; font-size: 15px; color: #fff; font-weight: 700; }
-        .chat-header p { margin: 2px 0 0; font-size: 12px; color: rgba(255,255,255,0.55); }
+        .chat-header h3 { margin: 0; font-size: 15px; color: var(--text); font-weight: 700; }
+        .chat-header p { margin: 2px 0 0; font-size: 12px; color: var(--text-muted); }
         .chat-close {
-          background: rgba(255,255,255,0.08); border: none; color: rgba(255,255,255,0.7);
-          width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-size: 14px;
+          background: rgba(255,255,255,0.08); border: none; color: var(--text-muted);
+          width: 44px; height: 44px; border-radius: 50%; cursor: pointer; font-size: 16px; flex-shrink: 0;
         }
         .chat-body { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
         .chat-bubble { max-width: 80%; padding: 10px 13px; border-radius: 14px; font-size: 13.5px; line-height: 1.4; }
-        .chat-bubble.customer { align-self: flex-end; background: #fff; color: var(--surface-1); border-bottom-right-radius: 4px; }
-        .chat-bubble.vendor { align-self: flex-start; background: rgba(255,255,255,0.1); color: #fff; border-bottom-left-radius: 4px; }
+        .chat-bubble.customer { align-self: flex-end; background: var(--paper); color: var(--paper-ink); border-bottom-right-radius: 4px; }
+        .chat-bubble.vendor { align-self: flex-start; background: rgba(255,255,255,0.1); color: var(--text); border-bottom-left-radius: 4px; }
         .chat-bubble.system {
-          align-self: center; background: transparent; color: rgba(255,255,255,0.5);
+          align-self: center; background: transparent; color: var(--text-muted);
           font-size: 12px; text-align: center; max-width: 95%;
         }
         .chat-footer { padding: 12px 14px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; gap: 8px; }
         .chat-input {
           flex: 1; background: rgba(255,255,255,0.06); border: 1.5px solid rgba(255,255,255,0.14);
-          border-radius: 10px; padding: 10px 12px; color: #fff; font-size: 13.5px; resize: none;
+          border-radius: 10px; padding: 10px 12px; color: var(--text); font-size: 1rem; resize: none; min-height: 44px;
         }
-        .chat-input:focus { outline: none; border-color: rgba(255,255,255,0.4); }
+        .chat-input:focus-visible { outline: var(--focus-ring); outline-offset: 0; }
         .chat-send {
-          background: #fff; color: var(--surface-1); border: none; border-radius: 10px;
-          padding: 0 16px; font-weight: 700; cursor: pointer; font-size: 13px;
+          background: var(--paper); color: var(--paper-ink); border: none; border-radius: 10px;
+          padding: 0 16px; font-weight: 700; cursor: pointer; font-size: 14px; min-height: 44px;
         }
         .chat-send:disabled { opacity: 0.5; cursor: not-allowed; }
         .chat-error { color: var(--danger); font-size: 12px; padding: 0 16px 8px; }
@@ -166,32 +166,32 @@ export function VendorChatModal({ isOpen, onClose, chatUuid, vendorEmail }: Prop
         .chat-live-banner span { color: var(--ok); font-size: 12.5px; font-weight: 600; }
         .chat-live-join {
           background: var(--ok); color: var(--bg); border: none; border-radius: 8px;
-          padding: 6px 12px; font-weight: 700; cursor: pointer; font-size: 12px;
+          padding: 0 14px; min-height: 44px; font-weight: 700; cursor: pointer; font-size: 13px;
         }
         .chat-live-bar {
           padding: 10px 16px; background: rgba(239, 68, 68, 0.12);
           display: flex; align-items: center; justify-content: space-between;
           font-size: 12px; color: var(--danger); font-weight: 700;
         }
-        .chat-bubble.mine { align-self: flex-end; background: #fff; color: var(--surface-1); border-bottom-right-radius: 4px; }
-        .chat-bubble.theirs { align-self: flex-start; background: rgba(255,255,255,0.1); color: #fff; border-bottom-left-radius: 4px; }
+        .chat-bubble.mine { align-self: flex-end; background: var(--paper); color: var(--paper-ink); border-bottom-right-radius: 4px; }
+        .chat-bubble.theirs { align-self: flex-start; background: rgba(255,255,255,0.1); color: var(--text); border-bottom-left-radius: 4px; }
         .chat-live-end {
           background: transparent; color: var(--danger); border: 1px solid rgba(248,113,113,0.4);
-          border-radius: 8px; padding: 8px; font-size: 12px; cursor: pointer; margin: 0 14px 12px;
+          border-radius: 8px; padding: 8px; min-height: 44px; font-size: 13px; cursor: pointer; margin: 0 14px 12px;
         }
         .chat-ended-banner {
           margin: 12px 16px 0; padding: 10px 12px; border-radius: 10px; text-align: center;
-          background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.6); font-size: 12px;
+          background: rgba(255,255,255,0.06); color: var(--text-muted); font-size: 12px;
         }
         .chat-push-banner {
           margin: 12px 16px 0; padding: 10px 12px; border-radius: 10px;
           background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
           display: flex; align-items: center; justify-content: space-between; gap: 10px;
         }
-        .chat-push-banner span { color: rgba(255,255,255,0.75); font-size: 12px; }
+        .chat-push-banner span { color: var(--text-muted); font-size: 12px; }
         .chat-push-enable {
-          background: rgba(255,255,255,0.14); color: #fff; border: none; border-radius: 8px;
-          padding: 6px 12px; font-weight: 700; cursor: pointer; font-size: 12px; white-space: nowrap;
+          background: rgba(255,255,255,0.14); color: var(--text); border: none; border-radius: 8px;
+          padding: 0 14px; min-height: 44px; font-weight: 700; cursor: pointer; font-size: 13px; white-space: nowrap;
         }
         .chat-push-enable:disabled { opacity: 0.5; cursor: not-allowed; }
       `}</style>
@@ -226,7 +226,7 @@ export function VendorChatModal({ isOpen, onClose, chatUuid, vendorEmail }: Prop
                 <textarea
                   className="chat-input"
                   rows={1}
-                  placeholder="Mensaje en vivo..."
+                  placeholder="Escribe tu mensaje…" aria-label="Tu mensaje"
                   value={liveDraft}
                   onChange={(e) => setLiveDraft(e.target.value)}
                   onKeyDown={(e) => {
@@ -248,9 +248,9 @@ export function VendorChatModal({ isOpen, onClose, chatUuid, vendorEmail }: Prop
             <>
               {chat?.live_chat && (
                 <div className="chat-live-banner">
-                  <span>🟢 El vendedor está en línea — chat en vivo disponible</span>
+                  <span>🟢 El organizador está conectado ahora. Puedes chatear en vivo.</span>
                   <button className="chat-live-join" onClick={joinLiveChat}>
-                    Entrar
+                    Chatear en vivo
                   </button>
                 </div>
               )}
@@ -258,9 +258,9 @@ export function VendorChatModal({ isOpen, onClose, chatUuid, vendorEmail }: Prop
 
               {!isLoading && chat && push.permission === 'default' && (
                 <div className="chat-push-banner">
-                  <span>🔔 Activa las notificaciones para saber cuándo el vendedor esté en vivo</span>
+                  <span>🔔 Activa los avisos para saber cuándo el organizador esté conectado</span>
                   <button className="chat-push-enable" onClick={enablePush} disabled={push.isRequesting}>
-                    {push.isRequesting ? <Spinner size={12} /> : 'Activar'}
+                    {push.isRequesting ? <Spinner size={12} /> : 'Activar avisos'}
                   </button>
                 </div>
               )}
@@ -285,7 +285,7 @@ export function VendorChatModal({ isOpen, onClose, chatUuid, vendorEmail }: Prop
                 <textarea
                   className="chat-input"
                   rows={1}
-                  placeholder="Escribe un mensaje..."
+                  placeholder="Escribe tu mensaje…" aria-label="Tu mensaje"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={(e) => {
