@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { getMyTickets } from '@/services/api'
+import { getMyTickets, type RenewedCode } from '@/services/api'
 import { Spinner } from '@/components/ui/Spinner'
 import { formatEventDate } from '@/config'
 import { pluralTickets } from '@/lib/format'
@@ -29,6 +29,8 @@ export default function VaultPage() {
   const [selectedTicket, setSelectedTicket] = useState<any>(null)
   const [selectedEvent, setSelectedEvent] = useState<any>(null)
 
+  const [transferredTo, setTransferredTo] = useState<string | null>(null)
+
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<Filter>('ALL')
 
@@ -42,6 +44,46 @@ export default function VaultPage() {
       setError(err?.message || 'Revisa tu conexión e intenta de nuevo.')
     } finally {
       setLoading(false)
+    }
+  }
+
+  /** Aplica un cambio a los boletos y a lo que esté abierto en pantalla. */
+  const applyEvents = (next: EventDataVault[], eventId?: string, ticketId?: string) => {
+    const ev = next.find((e) => e.event_id === eventId) ?? null
+    setEvents(next)
+    setSelectedEvent(ev)
+    setSelectedTicket((ev?.tickets as any[] | undefined)?.find((t) => t.ticket_id === ticketId) ?? null)
+  }
+
+  const handleRenewed = (code: RenewedCode) => {
+    applyEvents(
+      events.map((ev) => ({
+        ...ev,
+        tickets: (ev.tickets as any[]).map((t) => (t.ticket_id === code.ticket_id ? { ...t, ...code } : t)),
+      })),
+      selectedEvent?.event_id,
+      code.ticket_id,
+    )
+  }
+
+  const handleTransferred = (ticketId: string, toEmail: string) => {
+    applyEvents(
+      events
+        .map((ev) => ({ ...ev, tickets: (ev.tickets as any[]).filter((t) => t.ticket_id !== ticketId) }))
+        .filter((ev) => ev.tickets.length > 0),
+    )
+    setTransferredTo(toEmail)
+    window.scrollTo({ top: 0 })
+  }
+
+  // Si se cortó la conexión al renovar, el código pudo cambiar sin que llegara
+  // la respuesta: se vuelve a pedir para no enseñar uno que ya no sirve.
+  const refreshOpenTicket = async () => {
+    try {
+      const data = await getMyTickets()
+      applyEvents(data?.events || [], selectedEvent?.event_id, selectedTicket?.ticket_id)
+    } catch {
+      /* sin conexión: se queda lo que había */
     }
   }
 
@@ -224,7 +266,7 @@ export default function VaultPage() {
               const finished = ev.status === 'FINISHED'
               return (
                 <li key={ev.event_id}>
-                  <button type="button" className="tk-vcard" onClick={() => setSelectedEvent(ev)}>
+                  <button type="button" className="tk-vcard" onClick={() => { setTransferredTo(null); setSelectedEvent(ev) }}>
                     <div className="tk-vcard__img">
                       {ev.poster_image_url && <img src={ev.poster_image_url} alt="" loading="lazy" />}
                       <span className={`tk-badge ${finished ? '' : 'tk-badge--ok'}`}>
@@ -263,6 +305,11 @@ export default function VaultPage() {
     <>
       <div className="tk-vault">
         {header}
+        {transferredTo && (
+          <div className="tk-alert tk-alert--ok" role="status" style={{ marginBottom: 'var(--sp-4)', overflowWrap: 'anywhere' }}>
+            Listo, transferiste tu boleto. Le mandamos el código nuevo a {transferredTo}.
+          </div>
+        )}
         {content}
       </div>
 
@@ -280,6 +327,9 @@ export default function VaultPage() {
         ticket={selectedTicket}
         event={selectedEvent}
         onClose={() => setSelectedTicket(null)}
+        onRenewed={handleRenewed}
+        onTransferred={handleTransferred}
+        onStale={refreshOpenTicket}
       />
     </>
   )

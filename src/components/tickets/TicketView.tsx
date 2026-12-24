@@ -55,6 +55,12 @@ export function TicketView({ ticket, event, refProp, clean = false }: any) {
           size={160}
         />
 
+        {ticket.holder_name && (
+          <div style={{ marginTop: 10, fontSize: 14, color: '#111', overflowWrap: 'anywhere' }}>
+            A nombre de <strong>{ticket.holder_name}</strong>
+          </div>
+        )}
+
         <div style={{ marginTop: 10, fontSize: 12 }}>
           {event.venue_name}
         </div>
