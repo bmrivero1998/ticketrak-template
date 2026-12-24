@@ -6,6 +6,7 @@ import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-
 import { CartSummary } from '@/components/checkout/CartSummary'
 import { reservationMatchesCart } from '@/lib/checkout'
 import { AgeVerificationModal } from '@/components/checkout/AgeVerificationModal'
+import { Turnstile, type HumanCheck } from '@/components/checkout/Turnstile'
 import { Spinner } from '@/components/ui/Spinner'
 import { useCart, unitPriceOf } from '@/context/CartContext'
 import { CONFIG } from '@/config'
@@ -154,6 +155,10 @@ export default function CheckoutPage() {
   const [stripeConfig, setStripeConfig] = useState<{ key: string; account?: string } | null>(null)
   const [stripeConfigError, setStripeConfigError] = useState(false)
   const [paying, setPaying] = useState(false)
+  const [humanToken, setHumanToken] = useState<HumanCheck>(null)
+  const [humanRound, setHumanRound] = useState(0)
+  /** Datos con los que se hizo el apartado vigente. */
+  const reservedWith = useRef('')
 
   const [ageVerified, setAgeVerified] = useState(() => {
     try {
@@ -264,7 +269,10 @@ export default function CheckoutPage() {
         setClientSecret(session.clientSecret)
         setStep('pay')
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'No se pudo iniciar el pago.')
+        const message = err instanceof Error ? err.message : 'No se pudo iniciar el pago.'
+        // El apartado ya no sirve: al volver a "Tus datos" hay que pedir otro.
+        if (/reserva/i.test(message)) reservedWith.current = ''
+        setError(message)
       }
     },
     [projectId, eventId, email, customerName, clearCart, navigate],
@@ -331,6 +339,19 @@ export default function CheckoutPage() {
       return
     }
 
+    // Volvió a "Revisar mis datos" sin cambiar nada: sigue con el mismo
+    // apartado, para no soltar sus lugares en una venta con mucha demanda.
+    const details = JSON.stringify([email.trim(), customerName.trim(), phone, wantsInvoice ? billing : null])
+    if (reservationId && reservedWith.current === details) {
+      await preparePayment(reservationId, appliedCode)
+      return
+    }
+
+    if (CONFIG.TURNSTILE_SITE_KEY && humanToken === null) {
+      setError('Falta la verificación de seguridad que está arriba del botón. Espera a que termine o complétala e intenta de nuevo.')
+      return
+    }
+
     setBusy(true)
     setError(null)
     setExpired(false)
@@ -348,15 +369,22 @@ export default function CheckoutPage() {
           quantity: i.quantity,
           donation_amount: i.tier.type === 'DONATION' ? unitPriceOf(i) : undefined,
         })),
+        turnstile_token: humanToken || undefined,
       })
 
       const res = reservation[0]
+      reservedWith.current = details
       setReservationId(res.id)
       setExpiresAt(res.expires_at)
       setBusy(false)
       await preparePayment(res.id, appliedCode)
     } catch (err) {
       setBusy(false)
+      setHumanRound((n) => n + 1) // el token ya se usó: se pide otro
+      // El apartado anterior se soltó al pedir el nuevo.
+      setReservationId(null)
+      setExpiresAt(null)
+      setClientSecret(null)
       setError(
         err instanceof Error && err.message
           ? err.message
@@ -435,6 +463,14 @@ export default function CheckoutPage() {
     setClientSecret(null)
     setStep(emailValid ? 'details' : 'email')
   }, [paying, emailValid])
+
+  // Vació el carrito desde el botón del header: esos lugares ya se soltaron.
+  useEffect(() => {
+    if (totalItems > 0 || !reservationId || paying) return
+    setReservationId(null)
+    setExpiresAt(null)
+    setClientSecret(null)
+  }, [totalItems, reservationId, paying])
 
   // ─────────────────────────────
   // Estados vacíos
@@ -649,6 +685,10 @@ export default function CheckoutPage() {
                   )}
 
                   {error && <div className="tk-alert tk-alert--danger" role="alert">{error}</div>}
+
+                  {CONFIG.TURNSTILE_SITE_KEY && (
+                    <Turnstile key={humanRound} siteKey={CONFIG.TURNSTILE_SITE_KEY} onToken={setHumanToken} />
+                  )}
 
                   <button type="submit" className="tk-btn tk-btn--primary tk-btn--block" disabled={busy}>
                     {busy ? 'Apartando boletos…' : 'Apartar boletos y pagar'}

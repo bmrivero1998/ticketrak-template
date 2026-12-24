@@ -48,6 +48,9 @@ export const CONFIG = {
  PUBLIC_KEY: externalConfig.PUBLIC_KEY || env.VITE_STRIPE_PUBLIC_KEY || 'pk_test_51Rjrn9Q7rhLBuE2WtlgmxYdM1qYMuku9y7fNTBq5VblSsqzxOJyxeCVrByrnJkzYGbtTUFnlV3JjcaEn3657hm6000X2SBZZ4O',
  STRIPE_ACCOUNT: externalConfig.STRIPE_ACCOUNT || env.VITE_STRIPE_ACCOUNT || 'acct_1SueuhQ7rhbnDgY2',
 
+ // Llave pública de Cloudflare Turnstile. Vacía = sin verificación humana.
+ TURNSTILE_SITE_KEY: externalConfig.TURNSTILE_SITE_KEY || env.VITE_TURNSTILE_SITE_KEY || '',
+
  // ----------------------------------------------------------
  // FEATURE FLAGS
  // ----------------------------------------------------------

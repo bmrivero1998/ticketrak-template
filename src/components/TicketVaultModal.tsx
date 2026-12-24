@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCart, unitPriceOf } from '@/context/CartContext'
+import { releaseHold } from '@/services/api'
 import { useDialog } from '@/hooks/useDialog'
 import { formatMoney, pluralTickets } from '@/lib/format'
 
@@ -33,6 +34,7 @@ export function TicketVaultModal({ isOpen, onClose }: Props) {
   // Antes fijaba este evento como "activo" para poder borrarlo, y el evento
   // que el comprador estaba viendo dejaba de ser el activo.
   const handleRemoveEvent = (eventId: string) => {
+    void releaseHold(eventId) // antes de quitarlo: suelta lo que tuviera apartado
     removeEventCart(eventId)
     setConfirming(null)
   }

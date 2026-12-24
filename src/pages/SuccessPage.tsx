@@ -9,6 +9,7 @@ import {
 
 import { useCart } from '@/context/CartContext'
 import { capturePayPalOrder } from '@/services/api'
+import { forgetHold } from '@/lib/holds'
 import { BiCheckCircle } from 'react-icons/bi'
 import { FaClock } from 'react-icons/fa'
 import { IoCloseCircle } from 'react-icons/io5'
@@ -37,6 +38,13 @@ export default function SuccessPage() {
       sessionStorage.removeItem('checkout_event_id')
       hasClearedRef.current = true
     }
+  }
+
+  // Pago en curso (OXXO, transferencia…): si después cambia su carrito, estos
+  // boletos no se deben soltar.
+  const keepSeats = () => {
+    const eventId = sessionStorage.getItem('checkout_event_id')
+    if (eventId) forgetHold(eventId)
   }
 
   useEffect(() => {
@@ -117,6 +125,7 @@ export default function SuccessPage() {
             setMessage(
               'Estamos confirmando tu pago. Esto puede tardar unos minutos.'
             )
+            keepSeats()
             break
 
           default:
@@ -140,6 +149,7 @@ export default function SuccessPage() {
             setMessage(
               'Estamos confirmando tu pago. Esto puede tardar unos minutos.'
             )
+            keepSeats()
             break
 
           default:

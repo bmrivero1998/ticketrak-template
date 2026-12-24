@@ -47,6 +47,7 @@ Toda la configuración está centralizada en `src/config.ts`. También puedes us
 | `VITE_BRAND_TAGLINE` | Tagline del hero | `Vive la experiencia.` |
 | `VITE_LOGO_URL` | URL del logo (opcional) | — |
 | `VITE_SITE_URL` | URL base del sitio | `http://localhost:5173` |
+| `VITE_TURNSTILE_SITE_KEY` | Llave pública de Cloudflare Turnstile (verificación humana al apartar). Publícala antes de poner `TURNSTILE_SECRET_KEY` en el worker | — (apagada) |
 
 ## Estructura del proyecto
 

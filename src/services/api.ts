@@ -4,6 +4,7 @@
  */
 
 import { CONFIG } from '@/config'
+import { forgetHold, readHold, saveHold } from '@/lib/holds'
 import type {
   EventSummary,
   EventDetail,
@@ -118,14 +119,37 @@ export async function getEventTiers(eventId: string): Promise<Tier[]> {
 
 // ─── ENGINE (Checkout y Reservas) ────────────────────────────────────────────
 
+/**
+ * Suelta los boletos que este navegador apartó para un evento. Nunca falla:
+ * si el servidor no responde (o es una versión anterior), el apartado vence solo.
+ */
+export async function releaseHold(eventId: string): Promise<void> {
+  const token = readHold(eventId)
+  if (!token) return
+  forgetHold(eventId)
+  try {
+    await request('/tr/engine/release', {
+      method: 'POST',
+      keepalive: true,
+      body: JSON.stringify({ session_token: token }),
+    })
+  } catch {
+    /* vence solo */
+  }
+}
+
 export async function createReservation(payload: ReserveRequest): Promise<ReserveResponse[]> {
+  // Un apartado nuevo reemplaza al anterior: si no, los dos cuentan para el límite.
+  await releaseHold(payload.event_id)
   // En eventos con sala de espera, el backend exige el pase de la fila.
   const pass = readQueuePass(payload.event_id)
-  return request<ReserveResponse[]>('/tr/engine/reserve', {
+  const rows = await request<ReserveResponse[]>('/tr/engine/reserve', {
     method: 'POST',
     headers: pass ? { 'X-Queue-Pass': pass } : undefined,
     body: JSON.stringify(payload),
   })
+  saveHold(payload.event_id, rows[0]?.session_token)
+  return rows
 }
 
 // ─── SALA DE ESPERA ──────────────────────────────────────────────────────────
@@ -286,6 +310,29 @@ export async function getTicketGoogleWallet(ticketId: string): Promise<{ url: st
   return { url: data.walletLink ?? '' }
 }
 
+export interface RenewedCode {
+  ticket_id: string
+  secret_token: string
+  entry_code: string
+  qr_payload: string
+  gw_saved_link: string | null
+}
+
+/** Código nuevo para el boleto; el anterior deja de servir al momento. */
+export async function renewTicketCode(ticketId: string): Promise<RenewedCode> {
+  return request<RenewedCode>(`/tr/vault/tickets/${encodeURIComponent(ticketId)}/renew`, { method: 'POST' })
+}
+
+/** Pasa el boleto a otra persona. El código nuevo le llega a ella, no vuelve aquí. */
+export async function transferTicket(
+  ticketId: string,
+  to: { name: string; email: string },
+): Promise<{ ticket_id: string; to_email: string; holder_name: string }> {
+  return request(`/tr/vault/tickets/${encodeURIComponent(ticketId)}/transfer`, {
+    method: 'POST',
+    body: JSON.stringify(to),
+  })
+}
 
 // En api.ts
 export async function getPublicSettings(eventId: string): Promise<{ stripe_public_key: string; stripe_account?: string }> {
@@ -332,6 +379,13 @@ export interface RefundRequest {
   status: RefundRequestStatus
   chat_uuid?: string | null
   resolution_note?: string | null
+  /** Aviso del comprador: el dinero no le llegó. */
+  not_received_at?: string | null
+  // Solo cuando el organizador ya registró la devolución.
+  refunded_cents?: number | null
+  refund_method?: 'gateway' | 'cash' | 'transfer' | 'other' | null
+  refund_reference?: string | null
+  refund_verification?: 'verified' | 'pending' | 'unverified' | null
   created_at: string
   updated_at: string
 }
@@ -358,6 +412,17 @@ export async function requestTicketRefund(
   return request<{ request: RefundRequest; chat_uuid: string; vendor_email: string | null }>('/tr/refunds', {
     method: 'POST',
     body: JSON.stringify({ ticket_id: ticketId, reason }),
+  })
+}
+
+/**
+ * Avisa que el dinero de un reembolso ya registrado llegó o no llegó. Si no
+ * llegó, se reabre la conversación y el organizador lo ve en su panel.
+ */
+export async function setRefundReceived(requestId: string, received: boolean): Promise<RefundRequest> {
+  return request<RefundRequest>(`/tr/refunds/${requestId}/${received ? 'received' : 'not-received'}`, {
+    method: 'POST',
+    body: '{}',
   })
 }
 

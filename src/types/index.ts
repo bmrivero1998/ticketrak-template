@@ -81,6 +81,8 @@ export interface ReserveRequest {
   contact_phone: string
   items: ReserveItem[]  
   billing_details?: BillingDetails
+  /** Verificación humana (Cloudflare Turnstile), si la tienda la tiene activa. */
+  turnstile_token?: string
 }
 
 
@@ -204,6 +206,9 @@ export interface TicketVault {
     status:        string;
     amount_paid:   number;
     qr_payload:    string;
-    gw_saved_link: string;
+    gw_saved_link: string | null;
     created_at:    Date;
+    holder_name?:  string | null;
+    /** Folio propio tras renovar o transferir. Si el campo no viene, el servidor aún no ofrece esas opciones. */
+    entry_code?:   string | null;
 }

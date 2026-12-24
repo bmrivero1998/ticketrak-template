@@ -1,18 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDialog } from '@/hooks/useDialog'
 import html2canvas from 'html2canvas'
-import { getTicketGoogleWallet, getTicketRefundRequest, startVendorChat, type RefundRequest } from '@/services/api'
+import { getTicketGoogleWallet, getTicketRefundRequest, startVendorChat, type RefundRequest, type RenewedCode } from '@/services/api'
 import { Spinner } from '../ui/Spinner'
 import { isTicketUsable, type EventDataVault, type TicketVault } from '@/types'
 import { TicketView } from './TicketView'
 import { VendorChatModal } from './VendorChatModal'
 import { RefundRequestModal } from './RefundRequestModal'
+import { TicketTransferModal } from './TicketTransferModal'
+import { RefundReceipt } from './RefundReceipt'
 
 interface Props {
   isOpen: boolean
   onClose: () => void
   ticket: TicketVault
   event: EventDataVault
+  onRenewed: (code: RenewedCode) => void
+  onTransferred: (ticketId: string, toEmail: string) => void
+  /** Volver a pedir los boletos: el que se ve pudo haber cambiado. */
+  onStale: () => void
 }
 
 const ACTIVE_REFUND_STATUSES = ['PENDING', 'IN_REVIEW', 'APPROVED']
@@ -31,7 +37,7 @@ const REFUND_NOTES: Record<string, string> = {
     'El organizador te devolverá el dinero. El tiempo en que se refleja depende de él y de tu banco; si tienes dudas, escríbele en la conversación.',
 }
 
-export function VaultTicketModal({ isOpen, onClose, ticket, event }: Props) {
+export function VaultTicketModal({ isOpen, onClose, ticket, event, onRenewed, onTransferred, onStale }: Props) {
   const exportRef = useRef<HTMLDivElement>(null)
 
   const [isProcessing, setIsProcessing] = useState(false)
@@ -39,9 +45,12 @@ export function VaultTicketModal({ isOpen, onClose, ticket, event }: Props) {
   const [isOpeningChat, setIsOpeningChat] = useState(false)
   const [isRefundModalOpen, setIsRefundModalOpen] = useState(false)
   const [activeChat, setActiveChat] = useState<{ uuid: string; vendorEmail: string | null } | null>(null)
+  const [codeModal, setCodeModal] = useState<'renew' | 'transfer' | null>(null)
+  const [renewed, setRenewed] = useState(false)
   // Con el reembolso o el chat abiertos encima, Escape cierra solo esos.
-  const dialogRef = useDialog(isOpen && Boolean(ticket), isRefundModalOpen || activeChat ? undefined : onClose)
+  const dialogRef = useDialog(isOpen && Boolean(ticket), isRefundModalOpen || activeChat || codeModal ? undefined : onClose)
   const [existingRefundRequest, setExistingRefundRequest] = useState<RefundRequest | null>(null)
+  const [doneRefund, setDoneRefund] = useState<RefundRequest | null>(null)
   const [isCheckingRefundStatus, setIsCheckingRefundStatus] = useState(true)
   const [notice, setNotice] = useState<string | null>(null)
   const [refundSent, setRefundSent] = useState(false)
@@ -53,10 +62,14 @@ export function VaultTicketModal({ isOpen, onClose, ticket, event }: Props) {
     setIsCheckingRefundStatus(true)
     setNotice(null)
     setRefundSent(false)
+    setCodeModal(null)
+    setRenewed(false)
+    setDoneRefund(null)
 
     getTicketRefundRequest(ticket.ticket_id)
       .then((request) => {
         if (cancelled) return
+        setDoneRefund(request?.status === 'REFUNDED' ? request : null)
         setExistingRefundRequest(
           request && ACTIVE_REFUND_STATUSES.includes(request.status) ? request : null,
         )
@@ -74,6 +87,12 @@ export function VaultTicketModal({ isOpen, onClose, ticket, event }: Props) {
   if (!isOpen || !ticket || !event) return null
 
   const canRequestRefund = ticket.status === 'ACTIVE'
+  const canChangeCode =
+    ticket.status === 'ACTIVE' &&
+    ticket.entry_code !== undefined &&
+    !['FINISHED', 'CANCELLED'].includes(event.status) &&
+    !isCheckingRefundStatus &&
+    !existingRefundRequest
 
   const handleOpenExistingRefundChat = () => {
     if (existingRefundRequest?.chat_uuid) {
@@ -193,7 +212,7 @@ export function VaultTicketModal({ isOpen, onClose, ticket, event }: Props) {
             <div className="tk-ticket-paper__stub">
               <div>
                 Folio del boleto
-                <strong className="tk-num">{ticket.ticket_id}</strong>
+                <strong className="tk-num">{ticket.entry_code ? ticket.entry_code.toUpperCase() : ticket.ticket_id}</strong>
               </div>
               <div style={{ textAlign: 'right' }}>
                 Muéstralo en
@@ -216,6 +235,12 @@ export function VaultTicketModal({ isOpen, onClose, ticket, event }: Props) {
             </div>
           )}
 
+          {renewed && (
+            <div className="tk-alert tk-alert--ok" role="status">
+              Este es tu código nuevo. El anterior ya no sirve.
+            </div>
+          )}
+
           {notice && (
             <div className="tk-alert tk-alert--danger" role="alert">
               {notice}
@@ -223,6 +248,22 @@ export function VaultTicketModal({ isOpen, onClose, ticket, event }: Props) {
           )}
 
           <div className="tk-ticket-actions">
+            {canChangeCode && (
+              <>
+                <p className="tk-help" style={{ margin: 0 }}>
+                  No compartas la captura de tu código: solo entra la primera persona que lo use. Para pasarle el boleto
+                  a alguien, usa <strong>Transferir boleto</strong>.
+                </p>
+                <div className="tk-ticket-actions__row">
+                  <button type="button" className="tk-btn tk-btn--ghost tk-btn--sm" onClick={() => setCodeModal('transfer')}>
+                    Transferir boleto
+                  </button>
+                  <button type="button" className="tk-btn tk-btn--ghost tk-btn--sm" onClick={() => setCodeModal('renew')}>
+                    Renovar código
+                  </button>
+                </div>
+              </>
+            )}
             <button type="button" className="tk-btn tk-btn--primary" onClick={handleGoogleWallet} disabled={isAddingWallet}>
               {isAddingWallet ? <Spinner size={18} /> : 'Guardar en Google Wallet'}
             </button>
@@ -240,6 +281,13 @@ export function VaultTicketModal({ isOpen, onClose, ticket, event }: Props) {
               {isOpeningChat ? <Spinner size={16} /> : 'Escribir al organizador'}
             </button>
 
+            {doneRefund && (
+              <RefundReceipt
+                request={doneRefund}
+                onChange={setDoneRefund}
+                onOpenChat={() => doneRefund.chat_uuid && setActiveChat({ uuid: doneRefund.chat_uuid, vendorEmail: null })}
+              />
+            )}
             {canRequestRefund && !isCheckingRefundStatus && existingRefundRequest && (
               <div className="tk-alert tk-alert--warn tk-ticket-note" role="status">
                 <div>
@@ -282,6 +330,25 @@ export function VaultTicketModal({ isOpen, onClose, ticket, event }: Props) {
             .catch((err) => console.error('Error consultando estado de reembolso:', err))
         }}
       />
+
+      {codeModal && (
+        <TicketTransferModal
+          mode={codeModal}
+          onClose={() => setCodeModal(null)}
+          ticketId={ticket.ticket_id}
+          eventName={event.event_name}
+          onRenewed={(code) => {
+            setCodeModal(null)
+            setRenewed(true)
+            onRenewed(code)
+          }}
+          onTransferred={(toEmail) => {
+            setCodeModal(null)
+            onTransferred(ticket.ticket_id, toEmail)
+          }}
+          onFailed={onStale}
+        />
+      )}
 
       {activeChat && (
         <VendorChatModal
