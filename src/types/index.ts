@@ -81,6 +81,8 @@ export interface ReserveRequest {
   contact_phone: string
   items: ReserveItem[]  
   billing_details?: BillingDetails
+  /** Verificación humana (Cloudflare Turnstile), si la tienda la tiene activa. */
+  turnstile_token?: string
 }
 
 

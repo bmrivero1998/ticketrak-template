@@ -21,6 +21,8 @@ import {
 } from 'react'
 import type { CartItem, Tier } from '@/types'
 import { CONFIG } from '@/config'
+import { forgetHold } from '@/lib/holds'
+import { releaseHold } from '@/services/api'
 
 type MultiEventCart = Record<string, CartItem[]>
 
@@ -57,6 +59,7 @@ interface CartContextValue {
   updateDonation: (tierId: string, amount: number) => void
   /** Vacía el carrito del evento activo. */
   clearCart: () => void
+  /** Quita el carrito de un evento ya comprado; no suelta los boletos apartados. */
   removeEventCart: (eventId: string) => void
   hideToast: () => void
 }
@@ -170,6 +173,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         return
       }
 
+      void releaseHold(event_id) // cambió la selección: lo apartado antes ya no aplica
       setCartMap((prev) => {
         const list = prev[event_id] || []
         const next = list.some((i) => i.tier.id === tier.id)
@@ -208,6 +212,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const updateActive = useCallback(
     (fn: (list: CartItem[]) => CartItem[]) => {
       if (!activeEventId) return
+      void releaseHold(activeEventId) // cambió la selección: lo apartado antes ya no aplica
       setCartMap((prev) => ({ ...prev, [activeEventId]: fn(prev[activeEventId] || []) }))
     },
     [activeEventId],
@@ -248,6 +253,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   )
 
   const removeEventCart = useCallback((eventId: string) => {
+    forgetHold(eventId)
     setCartMap((prev) => {
       const copy = { ...prev }
       delete copy[eventId]

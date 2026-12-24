@@ -4,6 +4,7 @@
  */
 
 import { CONFIG } from '@/config'
+import { forgetHold, readHold, saveHold } from '@/lib/holds'
 import type {
   EventSummary,
   EventDetail,
@@ -118,14 +119,37 @@ export async function getEventTiers(eventId: string): Promise<Tier[]> {
 
 // ─── ENGINE (Checkout y Reservas) ────────────────────────────────────────────
 
+/**
+ * Suelta los boletos que este navegador apartó para un evento. Nunca falla:
+ * si el servidor no responde (o es una versión anterior), el apartado vence solo.
+ */
+export async function releaseHold(eventId: string): Promise<void> {
+  const token = readHold(eventId)
+  if (!token) return
+  forgetHold(eventId)
+  try {
+    await request('/tr/engine/release', {
+      method: 'POST',
+      keepalive: true,
+      body: JSON.stringify({ session_token: token }),
+    })
+  } catch {
+    /* vence solo */
+  }
+}
+
 export async function createReservation(payload: ReserveRequest): Promise<ReserveResponse[]> {
+  // Un apartado nuevo reemplaza al anterior: si no, los dos cuentan para el límite.
+  await releaseHold(payload.event_id)
   // En eventos con sala de espera, el backend exige el pase de la fila.
   const pass = readQueuePass(payload.event_id)
-  return request<ReserveResponse[]>('/tr/engine/reserve', {
+  const rows = await request<ReserveResponse[]>('/tr/engine/reserve', {
     method: 'POST',
     headers: pass ? { 'X-Queue-Pass': pass } : undefined,
     body: JSON.stringify(payload),
   })
+  saveHold(payload.event_id, rows[0]?.session_token)
+  return rows
 }
 
 // ─── SALA DE ESPERA ──────────────────────────────────────────────────────────
