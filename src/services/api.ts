@@ -310,6 +310,29 @@ export async function getTicketGoogleWallet(ticketId: string): Promise<{ url: st
   return { url: data.walletLink ?? '' }
 }
 
+export interface RenewedCode {
+  ticket_id: string
+  secret_token: string
+  entry_code: string
+  qr_payload: string
+  gw_saved_link: string | null
+}
+
+/** Código nuevo para el boleto; el anterior deja de servir al momento. */
+export async function renewTicketCode(ticketId: string): Promise<RenewedCode> {
+  return request<RenewedCode>(`/tr/vault/tickets/${encodeURIComponent(ticketId)}/renew`, { method: 'POST' })
+}
+
+/** Pasa el boleto a otra persona. El código nuevo le llega a ella, no vuelve aquí. */
+export async function transferTicket(
+  ticketId: string,
+  to: { name: string; email: string },
+): Promise<{ ticket_id: string; to_email: string; holder_name: string }> {
+  return request(`/tr/vault/tickets/${encodeURIComponent(ticketId)}/transfer`, {
+    method: 'POST',
+    body: JSON.stringify(to),
+  })
+}
 
 // En api.ts
 export async function getPublicSettings(eventId: string): Promise<{ stripe_public_key: string; stripe_account?: string }> {
