@@ -8,6 +8,7 @@ import { TicketView } from './TicketView'
 import { VendorChatModal } from './VendorChatModal'
 import { RefundRequestModal } from './RefundRequestModal'
 import { TicketTransferModal } from './TicketTransferModal'
+import { RefundReceipt } from './RefundReceipt'
 
 interface Props {
   isOpen: boolean
@@ -49,6 +50,7 @@ export function VaultTicketModal({ isOpen, onClose, ticket, event, onRenewed, on
   // Con el reembolso o el chat abiertos encima, Escape cierra solo esos.
   const dialogRef = useDialog(isOpen && Boolean(ticket), isRefundModalOpen || activeChat || codeModal ? undefined : onClose)
   const [existingRefundRequest, setExistingRefundRequest] = useState<RefundRequest | null>(null)
+  const [doneRefund, setDoneRefund] = useState<RefundRequest | null>(null)
   const [isCheckingRefundStatus, setIsCheckingRefundStatus] = useState(true)
   const [notice, setNotice] = useState<string | null>(null)
   const [refundSent, setRefundSent] = useState(false)
@@ -62,10 +64,12 @@ export function VaultTicketModal({ isOpen, onClose, ticket, event, onRenewed, on
     setRefundSent(false)
     setCodeModal(null)
     setRenewed(false)
+    setDoneRefund(null)
 
     getTicketRefundRequest(ticket.ticket_id)
       .then((request) => {
         if (cancelled) return
+        setDoneRefund(request?.status === 'REFUNDED' ? request : null)
         setExistingRefundRequest(
           request && ACTIVE_REFUND_STATUSES.includes(request.status) ? request : null,
         )
@@ -277,6 +281,13 @@ export function VaultTicketModal({ isOpen, onClose, ticket, event, onRenewed, on
               {isOpeningChat ? <Spinner size={16} /> : 'Escribir al organizador'}
             </button>
 
+            {doneRefund && (
+              <RefundReceipt
+                request={doneRefund}
+                onChange={setDoneRefund}
+                onOpenChat={() => doneRefund.chat_uuid && setActiveChat({ uuid: doneRefund.chat_uuid, vendorEmail: null })}
+              />
+            )}
             {canRequestRefund && !isCheckingRefundStatus && existingRefundRequest && (
               <div className="tk-alert tk-alert--warn tk-ticket-note" role="status">
                 <div>

@@ -88,7 +88,8 @@ export function RefundRequestModal({ isOpen, onClose, ticketId, eventName, onSub
             </li>
             <li>
               Si lo aprueba, el organizador te devuelve el dinero. El tiempo en que se refleja depende de él y de tu
-              banco.
+              banco. Te avisaremos por qué medio lo hizo y con qué comprobante; si no te llega, podrás reclamarlo desde
+              este boleto.
             </li>
           </ol>
         </section>
@@ -99,6 +100,7 @@ export function RefundRequestModal({ isOpen, onClose, ticketId, eventName, onSub
             id="refund-reason"
             className="tk-input"
             placeholder="Ej. Ya no puedo ir porque cambiaron la fecha y ese día trabajo."
+            maxLength={1000}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             onBlur={() => setTouched(true)}

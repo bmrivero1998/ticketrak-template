@@ -379,6 +379,13 @@ export interface RefundRequest {
   status: RefundRequestStatus
   chat_uuid?: string | null
   resolution_note?: string | null
+  /** Aviso del comprador: el dinero no le llegó. */
+  not_received_at?: string | null
+  // Solo cuando el organizador ya registró la devolución.
+  refunded_cents?: number | null
+  refund_method?: 'gateway' | 'cash' | 'transfer' | 'other' | null
+  refund_reference?: string | null
+  refund_verification?: 'verified' | 'pending' | 'unverified' | null
   created_at: string
   updated_at: string
 }
@@ -405,6 +412,17 @@ export async function requestTicketRefund(
   return request<{ request: RefundRequest; chat_uuid: string; vendor_email: string | null }>('/tr/refunds', {
     method: 'POST',
     body: JSON.stringify({ ticket_id: ticketId, reason }),
+  })
+}
+
+/**
+ * Avisa que el dinero de un reembolso ya registrado llegó o no llegó. Si no
+ * llegó, se reabre la conversación y el organizador lo ve en su panel.
+ */
+export async function setRefundReceived(requestId: string, received: boolean): Promise<RefundRequest> {
+  return request<RefundRequest>(`/tr/refunds/${requestId}/${received ? 'received' : 'not-received'}`, {
+    method: 'POST',
+    body: '{}',
   })
 }
 
